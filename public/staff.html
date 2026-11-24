@@ -122,7 +122,7 @@
           <div class="field"><label for="posName">Customer</label><input id="posName" maxlength="40" placeholder="Walk-in"></div>
           <div class="field"><label for="posType">Type</label><select id="posType"><option value="dine-in">Dine-in</option><option value="takeout">Takeout</option></select></div>
         </div>
-        <div class="field"><label for="posNote">📝 Note for kitchen / barista <small class="hint">(whole order)</small></label><input id="posNote" maxlength="200" placeholder="e.g. Serve together, birthday, table 4" autocomplete="off"></div>
+        <div class="field"><label for="posOrderNote">📝 Note for kitchen / barista <small class="hint">(whole order)</small></label><input id="posOrderNote" maxlength="200" placeholder="e.g. Serve together, birthday, table 4" autocomplete="off"></div>
         <div class="row2">
           <div class="field"><label for="posDisc">Discount</label>
             <select id="posDisc"><option value="">None</option><option value="senior">Senior citizen 20%</option><option value="pwd">PWD 20%</option><option value="staff">Staff 10%</option><option value="code">Promo code…</option><option value="custom" data-perm-opt="discounts">Custom discount…</option></select></div>
@@ -217,6 +217,12 @@
       </div>
       <div class="box" style="margin-top:16px"><h3 id="recentTitle">Recent shifts</h3>
         <div class="table-wrap"><table class="otable"><thead><tr><th>Staff</th><th>Opened</th><th>Closed</th><th class="num">Opening</th><th class="num">Expected</th><th class="num">Counted</th><th class="num">Over / short</th><th></th></tr></thead><tbody id="shiftRows"></tbody></table></div>
+      <div class="box cs-box" data-perm-box="sales" style="margin-top:16px">
+        <div class="view-head" style="margin:0"><div><h3>📊 Daily cash summary</h3><p class="hint">Opening cash, sales by payment, cash in / out, expected vs counted cash, over / short, per day.</p></div></div>
+        <div class="rng" id="csRange"><div class="chips rng-q" role="group" aria-label="Quick dates"><button type="button" data-rq="today" aria-pressed="false">Today</button><button type="button" data-rq="yesterday" aria-pressed="false">Yesterday</button><button type="button" data-rq="week" aria-pressed="false">This week</button><button type="button" data-rq="month" aria-pressed="false">This month</button><button type="button" data-rq="lastmonth" aria-pressed="false">Last month</button></div><div class="rng-d"><label>From<input type="date" data-rf="from"></label><label>To<input type="date" data-rf="to"></label></div></div>
+        <div class="row-btns"><a class="btn sm" id="csXlsx" href="#">⬇ Cash summary · Excel</a><a class="btn ghost sm" id="csPdf" href="#" target="_blank" rel="noopener">⬇ PDF</a><a class="btn ghost sm" id="shXlsx" href="#">⬇ Shifts · Excel</a><a class="btn ghost sm" id="shPdf" href="#" target="_blank" rel="noopener">⬇ Shifts · PDF</a></div>
+        <div class="table-wrap"><table class="otable cs-table"><thead><tr><th>Date</th><th class="num">Shifts</th><th class="num">Opening</th><th class="num">Cash sales</th><th class="num">GCash</th><th class="num">Maya</th><th class="num">QR</th><th class="num">Cash in</th><th class="num">Cash out</th><th class="num">Expected</th><th class="num">Counted</th><th class="num">Over / short</th></tr></thead><tbody id="csRows"></tbody><tfoot id="csFoot"></tfoot></table></div>
+      </div>
       </div>
     </div>
   </section>
@@ -234,6 +240,11 @@
           <label class="switchrow" for="plow"><input type="checkbox" class="toggle" id="plow"> Low / out of stock only</label>
           <label class="switchrow cost-col" for="pnocost"><input type="checkbox" class="toggle" id="pnocost"> Missing cost only</label>
         </div>
+        <div class="box inv-bar" id="invBar">
+          <div class="inv-head"><h3>📦 Sold &amp; stock left</h3><span class="hint" id="invSum"></span></div>
+          <div class="rng" id="invRange"><div class="chips rng-q" role="group" aria-label="Quick dates"><button type="button" data-rq="today" aria-pressed="false">Today</button><button type="button" data-rq="yesterday" aria-pressed="false">Yesterday</button><button type="button" data-rq="week" aria-pressed="false">This week</button><button type="button" data-rq="month" aria-pressed="false">This month</button></div><div class="rng-d"><label>From<input type="date" data-rf="from"></label><label>To<input type="date" data-rf="to"></label></div></div>
+          <div class="row-btns inv-dl"><a class="btn ghost sm" id="invXlsx" href="#">⬇ Excel</a><a class="btn ghost sm" id="invPdf" href="#" target="_blank" rel="noopener">⬇ PDF</a></div>
+        </div>
         <details class="box cats-box" id="catsBox">
           <summary>🗂️ <b>Categories</b> <span class="hint">· add, rename, and drag to set the order they show on the website (also in "All") and the POS</span></summary>
           <ol class="cat-list" id="catRows"></ol>
@@ -244,7 +255,7 @@
           </form>
           <p class="hint" style="margin:6px 0 0"><b>Type</b> decides the options customers get: <b>Drink</b> = sweetness, ice and drink add-ons (and it earns stamps) · <b>Food</b> = food add-ons · <b>Other</b> = no options. New categories go to the top. <b>Drag ⠿</b> to change the order (on a computer you can also focus ⠿ and press ↑ / ↓).</p>
         </details>
-        <div class="table-wrap"><table class="otable ptable"><thead><tr><th>Photo</th><th>Product</th><th>Category</th><th class="num">Price (₱)</th><th class="num cost-col">Cost (₱)</th><th class="num cost-col">Profit · margin</th><th>Available</th><th>Stock</th><th class="num">Low at</th><th></th></tr></thead><tbody id="prodRows"></tbody></table></div>
+        <div class="table-wrap"><table class="otable ptable"><thead><tr><th>Photo</th><th>Product</th><th>Category</th><th class="num">Price (₱)</th><th class="num cost-col">Cost (₱)</th><th class="num cost-col">Profit · margin</th><th>Available</th><th class="num">Sold <small class="hint" id="invColLbl">today</small></th><th>Stock left</th><th class="num">Low at</th><th></th></tr></thead><tbody id="prodRows"></tbody></table></div>
         <form class="box add-form" id="addProdForm" data-perm-box="edit_prices">
           <h3>Add a product</h3>
           <div class="row4">
@@ -312,17 +323,17 @@
         <div class="box"><h3>By staff</h3><div class="hbars" id="byStaff"></div><h3 style="margin-top:22px">Top add-ons</h3><div class="hbars" id="topAddons"></div></div>
         <div class="box"><h3>Best sellers</h3><div class="hbars" id="topItems"></div></div>
       </div>
-      <div class="box export-box">
-        <div><h3>Monthly export</h3><p class="hint">CSV files that open in Excel or Google Sheets.</p></div>
-        <div class="export-row">
-          <div class="field"><label for="exMonth">Month</label><input id="exMonth" type="month"></div>
-          <a class="btn" data-ex="daily" href="#">Daily summary</a>
-          <a class="btn ghost" data-ex="shifts" href="#">Shifts</a>
-          <a class="btn ghost" data-ex="orders" href="#">All orders</a>
-          <a class="btn ghost" data-ex="items" href="#">Item sales</a>
-          <a class="btn ghost" data-ex="cash" href="#">Cash in/out</a>
-          <a class="btn ghost" data-ex="stock" href="#">Stock log</a>
+      <div class="box rep-box" id="repBox">
+        <div class="view-head" style="margin:0"><div><h3>📑 Reports &amp; downloads</h3><p class="hint">Any day, week, month or dates you choose (business days: 4 AM → 4 AM). Excel or PDF.</p></div></div>
+        <div class="rng" id="repRange"><div class="chips rng-q" role="group" aria-label="Quick dates"><button type="button" data-rq="today" aria-pressed="false">Today</button><button type="button" data-rq="yesterday" aria-pressed="false">Yesterday</button><button type="button" data-rq="week" aria-pressed="false">This week</button><button type="button" data-rq="month" aria-pressed="false">This month</button><button type="button" data-rq="lastmonth" aria-pressed="false">Last month</button></div><div class="rng-d"><label>From<input type="date" data-rf="from"></label><label>To<input type="date" data-rf="to"></label></div></div>
+        <div class="rep-dl">
+          <div><b>Sales breakdown</b><small>Totals, by day, product, category, payment, order type, hour, weekday and staff</small><span><a class="btn sm" data-rk="summary" data-fmt="xlsx" href="#">Excel</a><a class="btn ghost sm" data-rk="summary" data-fmt="pdf" href="#" target="_blank" rel="noopener">PDF</a></span></div>
+          <div><b>Daily cash summary</b><small>Opening cash, cash / GCash / Maya, cash in / out, expected vs counted, over / short</small><span><a class="btn sm" data-rk="cash" data-fmt="xlsx" href="#">Excel</a><a class="btn ghost sm" data-rk="cash" data-fmt="pdf" href="#" target="_blank" rel="noopener">PDF</a></span></div>
+          <div><b>Shifts</b><small>Every shift: who, when, sales, cash counted, over / short</small><span><a class="btn sm" data-rk="shifts" data-fmt="xlsx" href="#">Excel</a><a class="btn ghost sm" data-rk="shifts" data-fmt="pdf" href="#" target="_blank" rel="noopener">PDF</a></span></div>
+          <div><b>Inventory</b><small>Sold in these dates and stock left now</small><span><a class="btn sm" data-rk="inventory" data-fmt="xlsx" href="#">Excel</a><a class="btn ghost sm" data-rk="inventory" data-fmt="pdf" href="#" target="_blank" rel="noopener">PDF</a></span></div>
+          <div><b>Raw data (CSV)</b><small>For your own spreadsheets</small><span class="rep-csv"><a class="linkbtn" data-ex="orders" href="#">All orders</a><a class="linkbtn" data-ex="items" href="#">Item sales</a><a class="linkbtn" data-ex="daily" href="#">Daily totals</a><a class="linkbtn" data-ex="cash" href="#">Cash in/out</a><a class="linkbtn" data-ex="stock" href="#">Stock log</a></span></div>
         </div>
+        <div id="repView" class="rep-view"></div>
       </div>
     </div>
   </section>
@@ -704,12 +715,12 @@
       </div>
       <p class="pt-alert warn" id="pyWarn" hidden></p>
       <div class="att-kpis" id="pyKpis"></div>
-      <div class="table-wrap"><table class="otable pay-table"><thead><tr><th>Employee</th><th class="num">Days</th><th class="num">Daily rate</th><th class="num">Basic</th><th class="num">Overtime</th><th class="num">Additions</th><th class="num">Deductions</th><th class="num">Damages</th><th class="num">Net pay</th><th></th></tr></thead><tbody id="pyRows"></tbody><tfoot id="pyFoot"></tfoot></table></div>
+      <div class="table-wrap"><table class="otable pay-table"><thead><tr><th>Employee</th><th class="num">Days</th><th class="num">Rate</th><th class="num">Basic</th><th class="num">Overtime</th><th class="num">Additions</th><th class="num">Deductions</th><th class="num">Damages</th><th class="num">Net pay</th><th></th></tr></thead><tbody id="pyRows"></tbody><tfoot id="pyFoot"></tfoot></table></div>
 
       <details class="box att-fold" id="pyRatesBox" style="margin-top:16px">
-        <summary><b>💵 Salary rates</b> <span class="hint">· daily rate, overtime %, late / undertime deductions per employee</span></summary>
-        <div class="table-wrap"><table class="otable"><thead><tr><th>Employee</th><th class="num">Daily rate (₱)</th><th class="num">Per hour</th><th class="num">OT ₱ / hour</th><th>Deduct late</th><th>Deduct undertime</th><th></th></tr></thead><tbody id="pyRates"></tbody></table></div>
-        <p class="hint">Per hour = daily rate ÷ the hours of their schedule (10 hours on Regular). Overtime pay = overtime hours × per hour × overtime % (125% is the usual rate). A new rate applies to payrolls that aren't finalized yet.</p>
+        <summary><b>💵 Salary rates</b> <span class="hint">· daily, weekly or monthly rates by date, overtime ₱/hour, late / undertime deductions</span></summary>
+        <div class="table-wrap"><table class="otable"><thead><tr><th>Employee</th><th>Current rate</th><th class="num">One day</th><th class="num">OT ₱ / hour</th><th>Deduct late</th><th>Deduct undertime</th><th></th></tr></thead><tbody id="pyRates"></tbody></table></div>
+        <p class="hint"><b>Daily</b>: paid per day worked. <b>Weekly</b>: one day = weekly ÷ working days a week, so a full week earns the weekly rate. <b>Monthly</b>: each pay period earns half, minus absent days at one day's worth (monthly × 12 ÷ 313 for a 6-day week, ÷ 261 for 5 days). Each day uses the rate in force that day; finalized payrolls don't change.</p>
       </details>
       <details class="box att-fold" id="pyHistBox" style="margin-top:16px">
         <summary><b>🗂️ Past payrolls</b></summary>
@@ -826,9 +837,9 @@
 </dialog>
 
 <!-- change ONE day (tap a day in the schedule grid) -->
-<dialog id="scDayDlg" class="sc-day-dlg" aria-labelledby="sdTitle">
+<dialog id="scDayDlg" class="sc-day-dlg" aria-labelledby="sdyTitle">
   <div class="dlg">
-    <div class="sc-form-head"><div><p class="eyebrow" id="sdWho">Employee</p><h3 id="sdTitle">Mon, Nov 16</h3></div><button class="x sm" type="button" id="sdClose" aria-label="Close">×</button></div>
+    <div class="sc-form-head"><div><p class="eyebrow" id="sdWho">Employee</p><h3 id="sdyTitle">Mon, Nov 16</h3></div><button class="x sm" type="button" id="sdyClose" aria-label="Close">×</button></div>
     <p class="hint" id="sdNow"></p>
     <div class="sd-opts" id="sdOpts" role="listbox" aria-label="Choose the schedule for this day"></div>
     <p class="note" id="sdNote" role="status"></p>
@@ -901,6 +912,17 @@
   </form>
 </dialog>
 
+<dialog id="rtDlg" class="rt-dlg" aria-labelledby="rtTitle">
+  <form class="dlg" id="rtForm" novalidate>
+    <div class="sc-form-head"><div><p class="eyebrow">Salary rates</p><h3 id="rtTitle">Employee</h3></div><button class="x sm" type="button" id="rtClose" aria-label="Close">×</button></div>
+    <p class="hint">Each rate applies from its start date until the next one. To give a raise, add a new rate with the date it starts; the days before keep the old rate. The first rate counts "from the start" (tap <b>change</b> to give it a date).</p>
+    <div class="rt-rows" id="rtRows"></div>
+    <button class="linkbtn" type="button" id="rtAdd">+ Add a new rate (e.g. a raise)</button>
+    <p class="note" id="rtNote" role="status"></p>
+    <div class="sc-form-foot"><button class="btn ghost" type="button" id="rtCancel">Cancel</button><button class="btn" type="submit">Save rates</button></div>
+  </form>
+</dialog>
+
 <dialog id="prDlg" class="pr-dlg" aria-labelledby="prTitle">
   <div class="dlg">
     <div class="sc-form-head"><h3 id="prTitle">🖨️ Receipt printer</h3><button class="x sm" type="button" id="prClose" aria-label="Close">×</button></div>
@@ -927,7 +949,7 @@
   <div class="dlg">
     <div class="qr-head no-print"><h3 id="sdTitle">Shift report</h3><button class="x" type="button" id="sdClose" aria-label="Close">×</button></div>
     <div class="receipt" id="shiftReport"></div>
-    <div class="dlg-foot no-print"><button class="btn ghost" type="button" id="sdPrint">Print</button></div>
+    <div class="dlg-foot no-print"><a class="btn ghost" id="sdXlsx" href="#">⬇ Excel</a><a class="btn ghost" id="sdPdf" href="#" target="_blank" rel="noopener">⬇ PDF</a><button class="btn ghost" type="button" id="sdPrint">Print</button></div>
   </div>
 </dialog>
 

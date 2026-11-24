@@ -252,7 +252,7 @@
     if (link?.hidden) tab = $$('.tabs a').find(a => !a.hidden)?.dataset.tab || 'board'; // first tab this person may use
     TABS.forEach(t => { $('#view-' + t).hidden = t !== tab; });
     $$('.tabs a').forEach(a => a.dataset.tab === tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
-    ({ orders: loadHistory, shift: loadShift, sales: () => { loadDashboard(); loadReport(); }, finance: loadFinance, products: renderProducts, users: loadUsers, settings: () => { renderSettings(); loadCodes(); loadDeals(); }, pos: renderPosMenu, activity: loadActivity, attendance: loadAttendance, schedules: () => loadSchedules(), payroll: () => { loadPayroll(pyPeriod); loadPyHist(); } }[tab] || (() => {}))();
+    ({ orders: loadHistory, shift: () => { loadShift(); loadCashSum(); }, sales: () => { loadDashboard(); loadReport(); loadRep(); }, finance: loadFinance, products: renderProducts, users: loadUsers, settings: () => { renderSettings(); loadCodes(); loadDeals(); }, pos: renderPosMenu, activity: loadActivity, attendance: loadAttendance, schedules: () => loadSchedules(), payroll: () => { loadPayroll(pyPeriod); loadPyHist(); } }[tab] || (() => {}))();
   }
   window.addEventListener('hashchange', route);
 
@@ -263,6 +263,26 @@
   const aTime = (t) => (t ? new Date(t).toLocaleTimeString('en-PH', { timeZone: catalog?.tz || 'Asia/Manila', hour: 'numeric', minute: '2-digit' }) : '—');
   const aHm = (m) => (m == null ? '—' : `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m`);
   const aT12 = (hhmm) => { const h = +hhmm.slice(0, 2), m = hhmm.slice(3); return `${h % 12 || 12}${m === '00' ? '' : ':' + m} ${h < 12 ? 'AM' : 'PM'}`; };
+  // ---- date ranges for reports (business days: 4 AM → 4 AM café time)
+  const bizToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila' }).format(new Date(Date.now() - 4 * 3600e3));
+  const addD = (d, n) => { const t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+  const RANGES = {
+    today: () => [bizToday(), bizToday()], yesterday: () => { const y = addD(bizToday(), -1); return [y, y]; },
+    week: () => { const t = bizToday(), back = (new Date(t + 'T00:00:00Z').getUTCDay() + 6) % 7; return [addD(t, -back), t]; },
+    month: () => { const t = bizToday(); return [t.slice(0, 8) + '01', t]; },
+    lastmonth: () => { const e = addD(bizToday().slice(0, 8) + '01', -1); return [e.slice(0, 8) + '01', e]; },
+  };
+  /** A "Today / This week / … + From–To" picker. onChange runs when the user picks; start = the first choice (no reload). */
+  function rangeBox(root, onChange, start = 'today') {
+    const from = root.querySelector('[data-rf="from"]'), to = root.querySelector('[data-rf="to"]');
+    const mark = (k) => root.querySelectorAll('[data-rq]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.rq === k)));
+    const put = (k) => { const [a, b] = RANGES[k](); from.value = a; to.value = b; mark(k); };
+    put(start);
+    root.addEventListener('click', e => { const b = e.target.closest('[data-rq]'); if (b) { put(b.dataset.rq); onChange(); } });
+    [from, to].forEach(i => i.addEventListener('change', () => { if (!to.value || (from.value && from.value > to.value)) to.value = from.value; if (!from.value) from.value = to.value; mark(''); onChange(); }));
+    return { qs: () => `from=${from.value}&to=${to.value || from.value}`, get: () => ({ from: from.value, to: to.value || from.value }),
+      label: () => { const v = { from: from.value, to: to.value || from.value }; return v.from === v.to ? (v.from === bizToday() ? 'today' : aDate(v.from)) : `${aDate(v.from)} – ${aDate(v.to)}`; } };
+  }
   const aDate = (d) => new Date(d + 'T00:00:00Z').toLocaleDateString('en-PH', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' });
   const A_CHIP = { rest: ['Rest day', 'rest'], pending: ['Not in yet', 'pending'], absent: ['Absent', 'bad'], present: ['On time', 'ok'], late: ['Late', 'warn'], working: ['Working', 'ok'], no_timeout: ['No time-out', 'warn'], future: ['', ''] };
   const aChip = (r) => { const [l, c] = r.status === 'working' && r.presence === 'late' ? ['Working · late', 'warn'] : A_CHIP[r.status] || [r.status, ''];
@@ -451,7 +471,7 @@
     const [uid, date] = b.dataset.scday.split('|'), emp = sc.employees.find(x => x.user.id === uid), c = emp.week.find(x => x.date === date);
     sdCtx = { uid, date, c };
     $('#sdWho').textContent = emp.user.name;
-    $('#sdTitle').textContent = new Date(date + 'T00:00:00Z').toLocaleDateString('en-PH', { timeZone: 'UTC', weekday: 'long', month: 'short', day: 'numeric' });
+    $('#sdyTitle').textContent = new Date(date + 'T00:00:00Z').toLocaleDateString('en-PH', { timeZone: 'UTC', weekday: 'long', month: 'short', day: 'numeric' });
     $('#sdNow').innerHTML = c.override ? `Changed for this day only. Usually <b>${esc(c.usualName)}</b>.` : `Usual schedule: <b>${esc(c.name)}</b>${c.off ? ' (day off)' : ''}. Pick one to change <b>only this day</b>.`;
     const cur = c.override === 'off' || (!c.override && c.off) ? 'off' : c.id;
     $('#sdOpts').innerHTML = sc.schedules.map(x => `<button type="button" class="sd-opt ${cur === x.id ? 'on' : ''}" data-sdpick="${esc(x.id)}" role="option" aria-selected="${cur === x.id}" style="--sc:${esc(x.color)}">
@@ -470,7 +490,7 @@
       toast(pick === 'off' ? 'Day off set for that day. They\'ve been notified.' : pick ? 'Shift changed for that day. They\'ve been notified.' : 'Back to the usual schedule');
     } catch (err) { $('#sdNote').textContent = err.message; $('#sdNote').classList.add('err'); $$('#sdOpts button').forEach(x => { x.disabled = false; }); }
   });
-  $('#sdClose').onclick = () => $('#scDayDlg').close();
+  $('#sdyClose').onclick = () => $('#scDayDlg').close();
   $('#scDayDlg').addEventListener('click', e => { if (e.target === $('#scDayDlg')) $('#scDayDlg').close(); });
   $('#scAssignGo').onclick = async () => {
     const x = sc.schedules.find(s2 => s2.id === $('#scAssignSched').value), n = scSel.size, from = $('#scAssignFrom').value;
@@ -553,7 +573,7 @@
       .map(([k, v, c]) => `<div class="att-kpi ${c}"><b>${v}</b><span>${k}</span></div>`).join('');
     $('#pyRows').innerHTML = py.employees.map(({ user, calc: c, dtr }) => `<tr class="py-row ${pyOpen.has(user.id) ? 'open' : ''}" data-pyu="${esc(user.id)}">
         <td><button class="linkbtn py-name" type="button" data-pytoggle>${pyOpen.has(user.id) ? '▾' : '▸'} <b>${esc(user.name)}</b></button>${c.edited.length || c.lines.length ? ' <small class="att-chip">edited</small>' : ''}${c.flags.length ? ' <small class="warn-t">⚠️</small>' : ''}</td>
-        <td class="num">${c.daysWorked}</td><td class="num">${peso(c.dailyCents)}</td><td class="num">${peso(c.basicCents)}</td>
+        <td class="num">${c.daysWorked}</td><td class="num"><small>${esc(pyRateShort(c.rate))}</small></td><td class="num">${peso(c.basicCents)}</td>
         <td class="num">${peso(c.otCents)}<br><small class="hint">${pyHrs(c.otMin)}h × ${peso(c.otRateCents)}</small></td><td class="num">${peso(c.addCents)}</td><td class="num">−${peso(c.totalDeductCents - (c.damageCents || 0))}</td><td class="num">${c.damageCents ? '−' + peso(c.damageCents) : '—'}</td>
         <td class="num"><b>${peso(c.netCents)}</b></td>
         <td><a class="linkbtn" href="/api/staff/payroll?period=${P.id}&format=pdf&user=${esc(user.id)}&inline=1" target="_blank" rel="noopener">Payslip</a></td></tr>
@@ -573,10 +593,11 @@
         <p class="hint">${hint}</p><div class="py-lines">${list(kind)}</div>
         ${fin ? '' : `<button class="linkbtn" type="button" data-pyadd="${kind}">+ Add ${kind === 'damage' ? 'a damage' : kind === 'add' ? 'an addition' : 'a deduction'}</button>`}</div>`;
     return `<div class="py-panel">
-      <p class="hint py-sumline">📋 <b>${c.daysWorked}</b> day(s) worked${ed.has('daysWorked') ? ` (DTR: ${auto.daysWorked})` : ''} · ${c.absentDays} absent · ${c.restDays} rest · late ${c.lateDays} day(s) / ${c.lateMin} min · undertime ${aHm(c.utMin)} · hours ${aHm(c.workedMin)} · rate ${peso(c.dailyCents)}/day</p>
+      <p class="hint py-sumline">📋 <b>${c.daysWorked}</b> day(s) worked${ed.has('daysWorked') ? ` (DTR: ${auto.daysWorked})` : ''} · ${c.absentDays} absent · ${c.restDays} rest · late ${c.lateDays} day(s) / ${c.lateMin} min · undertime ${aHm(c.utMin)} · hours ${aHm(c.workedMin)} · rate ${esc(c.rateText || 'not set')}</p>
       <div class="py-boxes">
         <div class="py-box"><div class="py-box-h"><h4>Basic pay</h4><b>${peso(c.basicCents)}</b></div>
-          <div class="py-calc"><label>Days<input data-pyf="daysWorked" type="number" min="0" max="31" step="0.5" value="${ed.has('daysWorked') ? c.daysWorked : ''}" placeholder="${auto.daysWorked}" ${dis}></label><span>× ${peso(c.dailyCents)}</span></div></div>
+          <div class="py-calc"><label>Days<input data-pyf="daysWorked" type="number" min="0" max="31" step="0.5" value="${ed.has('daysWorked') ? c.daysWorked : ''}" placeholder="${auto.daysWorked}" ${dis}></label><span>× ${peso(c.dailyCents)} a day</span></div>
+          <p class="hint">${esc(c.basicNote || '')}</p></div>
         <div class="py-box"><div class="py-box-h"><h4>Overtime</h4><b>${peso(c.otCents)}</b></div>
           <div class="py-calc"><label>Hours<input data-pyf="otHours" type="number" min="0" step="0.25" value="${ed.has('otMin') ? pyHrs(c.otMin) : ''}" placeholder="${pyHrs(auto.otMin)}" ${dis}></label><span>×</span>
             <label>₱ per hour<input data-pyf="otRate" type="number" min="0" step="0.01" value="${ed.has('otRateCents') ? c.otRateCents / 100 : ''}" placeholder="${(auto.otRateCents / 100).toFixed(2)}" ${dis}></label><span>=</span>
@@ -644,27 +665,71 @@
   // rates
   let pyRates = null;
   async function loadPyRates() { try { pyRates = await api('/api/staff/payroll?rates=1'); renderPyRates(); } catch (err) { fail(err); } }
+  const RT_UNIT = { daily: 'day', weekly: 'week', monthly: 'month' };
+  const pyRateShort = (r) => (r ? `${peso(r.cents)}/${{ daily: 'day', weekly: 'wk', monthly: 'mo' }[r.type]}` : '—');
+  const rtDay = (type, cents, days) => (!cents ? 0 : type === 'daily' ? cents : type === 'weekly' ? cents / days : cents * 12 / (52 * days + 1));
+  const cafeToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila' }).format(new Date(Date.now() - 4 * 3600e3));
   function renderPyRates() {
-    $('#pyRates').innerHTML = pyRates.employees.map(({ user, pay }) => `<tr data-pru="${esc(user.id)}"><td><b>${esc(user.name)}</b> <small class="hint">${esc(user.role)}${user.active ? '' : ' · inactive'}</small></td>
-      <td class="num"><input class="cell num" data-prf="dailyRate" type="number" min="0" step="0.01" value="${pay.dailyCents ? pay.dailyCents / 100 : ''}" placeholder="0.00"></td>
-      <td class="num"><small class="hint">${pay.dailyCents ? peso(Math.round(pay.dailyCents / 10)) : '—'}</small></td>
-      <td class="num"><input class="cell num sm" data-prf="otRate" type="number" min="0" step="0.01" value="${pay.otRateCents ? pay.otRateCents / 100 : ''}" placeholder="0.00" aria-label="Overtime pesos per hour"></td>
+    const today = cafeToday();
+    $('#pyRates').innerHTML = pyRates.employees.map(({ user, pay }) => {
+      const now = [...pay.rates].reverse().find(r => r.from <= today) || null, next = pay.rates.find(r => r.from > today);
+      return `<tr data-pru="${esc(user.id)}"><td><b>${esc(user.name)}</b> <small class="hint">${esc(user.role)}${user.active ? '' : ' · inactive'}</small></td>
+      <td>${now ? `<b>${peso(now.cents)}</b> per ${RT_UNIT[now.type]}${now.type !== 'daily' ? ` <small class="hint">(${now.days}-day week)</small>` : ''}<br><small class="hint">since ${now.from === '2000-01-01' ? 'the start' : aDate(now.from)}${pay.rates.length > 1 ? ` · ${pay.rates.length} rates in history` : ''}</small>` : '<span class="warn-t">No rate yet</span>'}
+        ${next ? `<br><small class="pr-next">🔜 ${peso(next.cents)} per ${RT_UNIT[next.type]} from ${aDate(next.from)}</small>` : ''}</td>
+      <td class="num">${now ? peso(Math.round(rtDay(now.type, now.cents, now.days))) : '—'}</td>
+      <td class="num">${now?.otRateCents ? peso(now.otRateCents) : '—'}</td>
       <td><input type="checkbox" class="toggle" data-prf="deductLate" ${pay.deductLate ? 'checked' : ''} aria-label="Deduct late"></td>
       <td><input type="checkbox" class="toggle" data-prf="deductUndertime" ${pay.deductUndertime ? 'checked' : ''} aria-label="Deduct undertime"></td>
-      <td><button class="btn sm" type="button" data-prsave>Save</button></td></tr>`).join('') || '<tr><td colspan="7" class="hint">No employees yet.</td></tr>';
+      <td><button class="btn sm" type="button" data-predit>${pay.rates.length ? 'Edit rates' : 'Set rate'}</button></td></tr>`; }).join('') || '<tr><td colspan="7" class="hint">No employees yet.</td></tr>';
   }
-  $('#pyRates').addEventListener('click', async e => {
-    const b = e.target.closest('[data-prsave]'); if (!b) return; const tr = b.closest('tr'), f = (k) => tr.querySelector(`[data-prf="${k}"]`);
+  $('#pyRates').addEventListener('change', async e => { // the deduct switches save right away
+    const t = e.target.closest('[data-prf]'); if (!t) return; const tr = t.closest('tr');
+    try { await api('/api/staff/payroll', { method: 'PUT', body: { rates: { userId: tr.dataset.pru, [t.dataset.prf]: t.checked } } }); toast('Saved'); loadPyRates(); if (py) loadPayroll(pyPeriod); } catch (err) { fail(err); }
+  });
+  // ---- the rate history window
+  let rtUser = null;
+  const rtRow = (r = {}) => `<div class="rt-row" data-rt>
+      <label>Starts${r.from === '2000-01-01' ? '<span class="rt-start">From the start <button type="button" class="linkbtn" data-rtdate>change</button></span>' : ''}<input type="date" data-rk="from" value="${esc(r.from === '2000-01-01' ? '' : r.from || cafeToday())}" data-orig="${esc(r.from || '')}" ${r.from === '2000-01-01' ? 'hidden' : ''}></label>
+      <label>Type<select data-rk="type">${Object.keys(RT_UNIT).map(k => `<option value="${k}" ${k === (r.type || 'daily') ? 'selected' : ''}>${k[0].toUpperCase() + k.slice(1)}</option>`).join('')}</select></label>
+      <label>Amount ₱<input type="number" min="0" step="0.01" data-rk="amount" value="${r.cents ? r.cents / 100 : ''}" placeholder="0.00"></label>
+      <label class="rt-days">Days / week<input type="number" min="1" max="7" step="1" data-rk="days" value="${r.days || 6}"></label>
+      <label>OT ₱/hour<input type="number" min="0" step="0.01" data-rk="otRate" value="${r.otRateCents ? r.otRateCents / 100 : ''}" placeholder="0.00"></label>
+      <button class="x sm" type="button" data-rtrm aria-label="Remove this rate">×</button>
+      <small class="rt-day" data-rtday></small></div>`;
+  function rtRefresh() {
+    $$('#rtRows [data-rt]').forEach(row => {
+      const v = (k) => row.querySelector(`[data-rk="${k}"]`).value, type = v('type'), cents = Math.round(+v('amount') * 100), days = +v('days') || 6;
+      row.querySelector('.rt-days').hidden = type === 'daily';
+      row.querySelector('[data-rtday]').textContent = cents ? `One day = ${peso(Math.round(rtDay(type, cents, days)))}${type === 'monthly' ? ` · a pay period = ${peso(Math.round(cents / 2))}` : type === 'weekly' ? ` · a full week = ${peso(cents)}` : ''}` : '';
+    });
+  }
+  $('#pyRates').addEventListener('click', e => {
+    const b = e.target.closest('[data-predit]'); if (!b) return;
+    const id = b.closest('tr').dataset.pru, E = pyRates.employees.find(x => x.user.id === id);
+    rtUser = E; $('#rtTitle').textContent = E.user.name;
+    $('#rtRows').innerHTML = (E.pay.rates.length ? E.pay.rates : [{ from: '2000-01-01' }]).map(rtRow).join(''); // the first rate covers everything before it
+    $('#rtNote').textContent = ''; $('#rtNote').classList.remove('err'); rtRefresh(); $('#rtDlg').showModal();
+  });
+  $('#rtRows').addEventListener('input', rtRefresh);
+  $('#rtRows').addEventListener('click', e => { const d = e.target.closest('[data-rtdate]'); if (d) { const l = d.closest('label'); l.querySelector('.rt-start').remove(); const i = l.querySelector('input'); i.hidden = false; i.dataset.orig = ''; i.focus(); return; }
+    const x = e.target.closest('[data-rtrm]'); if (x) { x.closest('[data-rt]').remove(); rtRefresh(); } });
+  $('#rtAdd').onclick = () => { const last = $$('#rtRows [data-rt]').pop(), v = (k) => last?.querySelector(`[data-rk="${k}"]`).value;
+    $('#rtRows').insertAdjacentHTML('beforeend', rtRow(last ? { type: v('type'), days: +v('days'), otRateCents: Math.round(+v('otRate') * 100) } : {})); rtRefresh(); $('#rtRows [data-rt]:last-child [data-rk="amount"]').focus(); };
+  $('#rtClose').onclick = $('#rtCancel').onclick = () => $('#rtDlg').close();
+  $('#rtForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const rates = $$('#rtRows [data-rt]').map(row => { const v = (k) => row.querySelector(`[data-rk="${k}"]`).value, f = row.querySelector('[data-rk="from"]');
+      return { from: f.value || (f.dataset.orig === '2000-01-01' ? '2000-01-01' : ''), type: v('type'), amount: v('amount'), days: +v('days') || 6, otRate: v('otRate') }; });
     try {
-      await api('/api/staff/payroll', { method: 'PUT', body: { rates: { userId: tr.dataset.pru, dailyRate: f('dailyRate').value || 0, otRate: f('otRate').value, deductLate: f('deductLate').checked, deductUndertime: f('deductUndertime').checked } } });
-      toast('Rate saved'); loadPyRates(); loadPayroll(pyPeriod);
-    } catch (err) { fail(err); }
+      await api('/api/staff/payroll', { method: 'PUT', body: { rates: { userId: rtUser.user.id, rates } } });
+      $('#rtDlg').close(); toast(`${rtUser.user.name}'s rates saved`); loadPyRates(); if (py) loadPayroll(pyPeriod);
+    } catch (err) { $('#rtNote').textContent = err.message; $('#rtNote').classList.add('err'); }
   });
   $('#pyRatesBox').addEventListener('toggle', () => { if ($('#pyRatesBox').open && !pyRates) loadPyRates(); });
 
   // ===================================================================== catalog + settings
   async function loadCatalog() {
-    try { catalog = await api('/api/staff/products'); CAT = catalog.categories || CAT; window.__catKinds = catalog.categoryKinds || {}; document.body.classList.toggle('sees-cost', !!catalog.seesCost); renderPosMenu(); if (!$('#view-products').hidden) renderProducts(); } catch (e) { fail(e); }
+    try { catalog = await api('/api/staff/products'); CAT = catalog.categories || CAT; window.__catKinds = catalog.categoryKinds || {}; document.body.classList.toggle('sees-cost', !!catalog.seesCost); renderPosMenu(); if (!$('#view-products').hidden) { invKey = ''; renderProducts(); } } catch (e) { fail(e); }
   }
   async function loadSettings() {
     try { settings = await api('/api/staff/settings'); if (!$('#view-settings').hidden) renderSettings(); } catch (e) { fail(e); }
@@ -1274,7 +1339,7 @@
     try {
       const o = await api('/api/staff/pos', { method: 'POST', body: {
         items: ticketLines.map(l => ({ id: l.id, qty: l.qty, opts: l.opts, addons: l.addons, ...(l.upsell ? { upsell: true } : {}), ...(l.note ? { note: l.note } : {}) })),
-        note: $('#posNote').value,
+        note: $('#posOrderNote').value,
         loyaltyPhone: posStamp.card ? posStamp.card.phone : undefined, loyaltyRedeem: !!(posStamp.redeem && posStamp.card?.ready),
         name: $('#posName').value, orderType: $('#posType').value, payments: v.payments, tenderedCents: v.tenderedCents,
         discount: $('#posDisc').value || undefined, discountId: $('#posDiscId').value, sendToBoard: $('#posBoard').checked,
@@ -1442,6 +1507,26 @@
     closeArmed = false; $('#closeBtn').textContent = 'Close shift'; $('#closeBtn').classList.remove('armed');
     try { const s = await api('/api/staff/shift', { method: 'POST', body: { action: 'close', countedCents: c, note: $('#closeNote').value } }); $('#closeForm').reset(); await refreshMe(); loadShift(); showShiftReport(s); } catch (err) { fail(err); }
   });
+  // ---- daily cash summary (Shift tab, "sales" permission)
+  const csR = rangeBox($('#csRange'), () => loadCashSum(), 'today');
+  let csSeq = 0;
+  async function loadCashSum() {
+    if (!me || !can('sales')) return;
+    const q = csR.qs(), n = ++csSeq;
+    $('#csXlsx').href = `/api/staff/reports?kind=cash&${q}&format=xlsx`; $('#csPdf').href = `/api/staff/reports?kind=cash&${q}&format=pdf&inline=1`;
+    $('#shXlsx').href = `/api/staff/reports?kind=shifts&${q}&format=xlsx`; $('#shPdf').href = `/api/staff/reports?kind=shifts&${q}&format=pdf&inline=1`;
+    try {
+      const C = await api(`/api/staff/reports?kind=cash&${q}`); if (n !== csSeq) return;
+      const os = (d) => !d.closedShifts ? (d.openShifts ? '<small class="hint">open</small>' : '—') : `<b class="${d.overShortCents < 0 ? 'bad' : d.overShortCents > 0 ? 'warn-t' : 'ok'}">${d.overShortCents > 0 ? '+' : ''}${money(d.overShortCents)}</b>`;
+      const days = C.days.filter(d => d.shifts || d.orders || d.cashInCents || d.cashOutCents);
+      $('#csRows').innerHTML = days.map(d => `<tr><td>${aDate(d.date)}</td><td class="num">${d.shifts}</td><td class="num">${money(d.openingCents)}</td><td class="num">${money(d.byMethod.cash)}</td><td class="num">${money(d.byMethod.gcash)}</td>
+        <td class="num">${money(d.byMethod.paymaya)}</td><td class="num">${money(d.byMethod.qrph)}</td><td class="num">${money(d.cashInCents)}</td><td class="num">${money(d.cashOutCents)}</td>
+        <td class="num">${d.closedShifts ? money(d.expectedCents) : '—'}</td><td class="num">${d.closedShifts ? money(d.countedCents) : '—'}</td><td class="num">${os(d)}</td></tr>`).join('')
+        || '<tr><td colspan="12" class="hint">No shifts or sales on these dates.</td></tr>';
+      const T = C.totals;
+      $('#csFoot').innerHTML = days.length > 1 ? `<tr><td><b>Total</b></td><td class="num">${T.shifts}</td><td class="num">${money(T.openingCents)}</td><td class="num">${money(T.byMethod.cash)}</td><td class="num">${money(T.byMethod.gcash)}</td><td class="num">${money(T.byMethod.paymaya)}</td><td class="num">${money(T.byMethod.qrph)}</td><td class="num">${money(T.cashInCents)}</td><td class="num">${money(T.cashOutCents)}</td><td class="num">${money(T.expectedCents)}</td><td class="num">${money(T.countedCents)}</td><td class="num"><b>${money(T.overShortCents)}</b></td></tr>` : '';
+    } catch (err) { $('#csRows').innerHTML = `<tr><td colspan="12" class="note err">${esc(err.message)}</td></tr>`; }
+  }
   $('#shiftRows').addEventListener('click', async e => {
     const r = e.target.closest('[data-shift]'); if (r) { try { showShiftReport(await api(`/api/staff/shift?id=${encodeURIComponent(r.dataset.shift)}`)); } catch (err) { fail(err); } return; }
     const f = e.target.closest('[data-force]');
@@ -1452,6 +1537,7 @@
     }
   });
   function showShiftReport(s) {
+    $('#sdXlsx').href = `/api/staff/reports?kind=shift&id=${encodeURIComponent(s.id)}&format=xlsx`; $('#sdPdf').href = `/api/staff/reports?kind=shift&id=${encodeURIComponent(s.id)}&format=pdf&inline=1`;
     const st = s.sales;
     const row = (k, v, cls = '') => `<div class="r ${cls}"><span>${k}</span><span>${v}</span></div>`;
     $('#shiftReport').innerHTML = `<h3>Shift report</h3>
@@ -1471,6 +1557,22 @@
   // ===================================================================== PRODUCTS
   let ptab = 'items';
   $$('[data-ptab]').forEach(b => b.onclick = () => { ptab = b.dataset.ptab; $$('[data-ptab]').forEach(x => x.setAttribute('aria-pressed', x === b)); ['items', 'addons', 'log'].forEach(t => { $('#pt-' + t).hidden = t !== ptab; }); });
+  // ---- inventory: how many were sold on the chosen day(s), next to the stock left
+  let invSold = null, invKey = '';
+  const invR = rangeBox($('#invRange'), () => loadInv(), 'today');
+  async function loadInv() {
+    if (!me) return;
+    const q = invR.qs(); invKey = q;
+    $('#invXlsx').href = `/api/staff/reports?kind=inventory&${q}&format=xlsx`; $('#invPdf').href = `/api/staff/reports?kind=inventory&${q}&format=pdf&inline=1`;
+    $('#invColLbl').textContent = invR.label();
+    try {
+      const d = await api(`/api/staff/reports?kind=inventory&${q}`); if (invKey !== q) return;
+      invSold = Object.fromEntries(d.items.map(i => [i.id, i.soldQty]));
+      const T = d.totals;
+      $('#invSum').textContent = `· ${T.soldQty} item${T.soldQty === 1 ? '' : 's'} sold${T.salesCents != null ? ` (${money(T.salesCents)})` : ''} ${invR.label()} · ${T.low} low · ${T.out} out of stock`;
+      if (!$('#view-products').hidden) renderProducts();
+    } catch (err) { $('#invSum').textContent = err.message; }
+  }
   function renderProducts() {
     const cats = catalog.categories || {};
     const sig = JSON.stringify(cats);
@@ -1493,11 +1595,13 @@
         ${sc ? `<td class="num">${ep ? `<input class="cell num" data-f="cost" type="number" min="0" step="0.01" value="${p.cost == null ? '' : p.cost / 100}" placeholder="set cost" aria-label="Cost">` : p.cost == null ? '—' : money(p.cost)}</td>
         <td class="num">${p.margin ? `<b class="${p.margin.pct < 50 ? 'warn-t' : 'ok'}">${money(p.margin.profit)}</b> <small class="hint">${p.margin.pct}%</small>` : `<small class="hint">${p.price == null ? 'no price' : 'no cost'}</small>`}</td>` : ''}
         <td>${inv ? `<label class="switchrow sm"><input type="checkbox" class="toggle" data-f="available" ${p.available ? 'checked' : ''}> ${p.available ? 'On' : 'Sold out'}</label>` : p.available ? 'On' : 'Sold out'}</td>
+        <td class="num"><b class="inv-sold">${invSold ? (invSold[p.id] || 0) : '…'}</b></td>
         <td>${p.stock == null ? `<span class="hint">Not tracked</span>${inv ? ' <button type="button" class="linkbtn" data-stock="track">Track</button>' : ''}`
           : `<b class="${p.stock <= 0 ? 'bad' : p.stock <= p.lowStock ? 'warn-t' : ''}">${p.stock}</b>${inv ? ` <span class="stock-btns"><button type="button" data-stock="add">+ Add</button><button type="button" data-stock="remove">− Remove</button><button type="button" data-stock="set">Count</button><button type="button" class="linkbtn" data-stock="untrack">Stop tracking</button></span>` : ''}`}</td>
         <td class="num">${inv && p.stock != null ? `<input class="cell num sm" data-f="lowStock" type="number" min="0" value="${p.lowStock}" aria-label="Low stock alert">` : p.stock != null ? p.lowStock : ''}</td>
         <td>${ep ? '<button type="button" class="linkbtn bad" data-del-p>Delete</button>' : ''}</td>
-      </tr>`).join('') || '<tr><td colspan="10" class="hint">No products match.</td></tr>';
+      </tr>`).join('') || '<tr><td colspan="11" class="hint">No products match.</td></tr>';
+    if (invKey !== invR.qs()) loadInv();
     $('#addonRows').innerHTML = catalog.addons.map(a => `<tr data-aid="${esc(a.id)}">
       <td>${ep ? `<input class="cell" data-af="name" value="${esc(a.name)}" maxlength="40">` : esc(a.name)}</td>
       <td>${ep ? `<select class="cell" data-af="grp">${[['drink', 'Drinks'], ['food', 'Food'], ['packaging', 'Everything']].map(([k, v]) => `<option value="${k}" ${k === a.grp ? 'selected' : ''}>${v}</option>`).join('')}</select>` : a.grp}</td>
@@ -1778,9 +1882,46 @@
     $('#topItems').innerHTML = hbars(report.topItems, r => r.name, r => r.qty, r => `${r.qty} sold · ${money(r.salesCents)}`);
   }
   const thisMonth = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
-  const exportLinks = () => $$('[data-ex]').forEach(a => { a.href = `/api/staff/export?month=${$('#exMonth').value}&type=${a.dataset.ex}`; });
-  $('#exMonth').value = thisMonth(); exportLinks();
-  $('#exMonth').addEventListener('change', exportLinks);
+  // ---------------------------------------------------------------- Reports & downloads (Dashboard)
+  const repR = rangeBox($('#repRange'), () => { repLinks(); loadRep(); }, 'month');
+  function repLinks() {
+    const q = repR.qs();
+    $$('#repBox [data-rk]').forEach(a => { a.href = `/api/staff/reports?kind=${a.dataset.rk}&${q}&format=${a.dataset.fmt}${a.dataset.fmt === 'pdf' ? '&inline=1' : ''}`; });
+    $$('#repBox [data-ex]').forEach(a => { a.href = `/api/staff/export?${q}&type=${a.dataset.ex}`; });
+  }
+  repLinks();
+  let repSeq = 0;
+  async function loadRep() {
+    if (!me || !can('sales')) return;
+    const n = ++repSeq; $('#repView').innerHTML = '<p class="hint">Loading…</p>';
+    try { const d = await api(`/api/staff/reports?kind=summary&${repR.qs()}`); if (n === repSeq) renderRep(d); } catch (err) { $('#repView').innerHTML = `<p class="note err">${esc(err.message)}</p>`; }
+  }
+  const bars = (rows, label, value, sub) => {
+    if (!rows.length) return '<p class="hint">Nothing in these dates.</p>';
+    const max = Math.max(...rows.map(value)) || 1;
+    return rows.map(r => `<div class="hbar"><div class="hbar-top"><b>${esc(label(r))}</b><span>${sub(r)}</span></div><div class="hbar-track"><div class="hbar-fill" style="width:${(value(r) / max) * 100}%"></div></div></div>`).join('');
+  };
+  const shortDate = (d) => new Date(d + 'T00:00:00Z').toLocaleDateString('en-PH', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' }).replace(',', '');
+  function renderRep(S) {
+    const T = S.totals, hr = (h) => `${h % 12 || 12} ${h < 12 ? 'AM' : 'PM'}`;
+    const maxDay = Math.max(...S.byDay.map(d => d.netCents)) || 1;
+    $('#repView').innerHTML = `<h3 class="rep-title">${esc(S.range.label)}</h3>
+      <div class="stats tiles">${[[money(T.netCents), 'Net sales'], [T.orders, 'Orders'], [T.items, 'Items sold'], [money(T.avgCents), 'Average order'], [money(T.avgPerDayCents), 'Average per day'],
+        [money(T.discountCents), 'Discounts'], [T.bestDay ? `${money(T.bestDay.netCents)}` : '—', T.bestDay ? `Best day · ${aDate(T.bestDay.date)}` : 'Best day'], [T.voids.n ? `${T.voids.n} · ${money(T.voids.cents)}` : '0', 'Voids / refunds']]
+        .map(([v, k]) => `<div class="stat"><b>${v}</b><span>${esc(k)}</span></div>`).join('')}</div>
+      <div class="rep-grid">
+        <div class="box"><h4>By day</h4><div class="table-wrap rep-days"><table class="otable"><thead><tr><th>Date</th><th class="num">Orders</th><th class="num">Net sales</th><th></th></tr></thead><tbody>
+          ${S.byDay.map(d => `<tr class="${d.orders ? '' : 'muted'}"><td>${shortDate(d.date)}</td><td class="num">${d.orders}</td><td class="num">${money(d.netCents)}</td><td class="rep-bar"><i style="width:${(d.netCents / maxDay) * 100}%"></i></td></tr>`).join('')}
+          </tbody><tfoot><tr><td><b>Total</b></td><td class="num"><b>${T.orders}</b></td><td class="num"><b>${money(T.netCents)}</b></td><td></td></tr></tfoot></table></div></div>
+        <div class="box"><h4>By category</h4>${bars(S.byCategory, c => c.label, c => c.salesCents, c => `${money(c.salesCents)} · ${c.sharePct}%`)}
+          <h4 style="margin-top:18px">By payment</h4>${bars(S.byMethod, m => m.label, m => m.cents, m => `${money(m.cents)} · ${m.orders}`)}</div>
+        <div class="box"><h4>Best sellers</h4>${bars(S.byProduct.slice(0, 12), p => p.name, p => p.qty, p => `${p.qty} sold · ${money(p.salesCents)}`)}</div>
+        <div class="box"><h4>Busiest hours</h4>${bars(S.byHour, h => hr(h.hour), h => h.orders, h => `${h.orders} · ${money(h.netCents)}`)}
+          <h4 style="margin-top:18px">By weekday <small class="hint">(average per day)</small></h4>${bars(S.byWeekday.filter(w => w.days), w => w.day, w => w.avgCents, w => money(w.avgCents))}</div>
+        <div class="box"><h4>Order type</h4>${bars(S.byType, t => t.type, t => t.netCents, t => `${money(t.netCents)} · ${t.orders}`)}
+          <h4 style="margin-top:18px">By staff</h4>${bars(S.byStaff, s => s.name, s => s.netCents, s => `${money(s.netCents)} · ${s.orders}`)}</div>
+      </div>`;
+  }
 
   // ===================================================================== FINANCE (costing & liquidation)
   let fin = null;
@@ -2368,7 +2509,7 @@
     'pos.discount': 'Gave a discount', 'cash.in': 'Cash in', 'cash.out': 'Cash out', 'shift.open': 'Opened shift', 'shift.close': 'Closed shift',
     'expense.add': 'Added expense', 'expense.delete': 'Deleted expense', stock: 'Changed stock',
     'settings.ordering': 'Online ordering / payments', 'settings.qr': 'GCash QR', 'settings.delivery': 'Delivery settings', 'settings.hours': 'Opening hours', 'settings.promos': 'Happy hour & promos', 'settings.summary': 'Summary email',
-    'settings.loyalty': 'Stamp card settings', 'settings.upsell': 'Cart suggestions', 'loyalty.adjust': 'Changed stamps by hand', 'loyalty.attach': 'Added a stamp to an order', 'attendance.settings': 'Attendance rules', 'attendance.schedule': 'Employee schedule', 'attendance.edit': 'Fixed attendance', 'attendance.delete': 'Deleted attendance', 'dtr.export': 'Downloaded DTR', 'schedule.add': 'Added a schedule', 'schedule.edit': 'Edited a schedule', 'schedule.delete': 'Deleted a schedule', 'schedule.default': 'Changed the default schedule', 'schedule.assign': 'Assigned a schedule', 'schedule.day': 'Changed one day\'s schedule', 'payroll.rate': 'Changed a salary rate', 'payroll.edit': 'Edited payroll', 'payroll.finalize': 'Finalized payroll', 'payroll.reopen': 'Reopened payroll', 'payroll.export': 'Downloaded payroll', 'settings.newsletter': 'Newsletter settings', 'news.export': 'Exported the newsletter list', 'news.remove': 'Removed a newsletter subscriber',
+    'report.export': 'Downloaded a report', 'settings.loyalty': 'Stamp card settings', 'settings.upsell': 'Cart suggestions', 'loyalty.adjust': 'Changed stamps by hand', 'loyalty.attach': 'Added a stamp to an order', 'attendance.settings': 'Attendance rules', 'attendance.schedule': 'Employee schedule', 'attendance.edit': 'Fixed attendance', 'attendance.delete': 'Deleted attendance', 'dtr.export': 'Downloaded DTR', 'schedule.add': 'Added a schedule', 'schedule.edit': 'Edited a schedule', 'schedule.delete': 'Deleted a schedule', 'schedule.default': 'Changed the default schedule', 'schedule.assign': 'Assigned a schedule', 'schedule.day': 'Changed one day\'s schedule', 'payroll.rate': 'Changed a salary rate', 'payroll.edit': 'Edited payroll', 'payroll.finalize': 'Finalized payroll', 'payroll.reopen': 'Reopened payroll', 'payroll.export': 'Downloaded payroll', 'settings.newsletter': 'Newsletter settings', 'news.export': 'Exported the newsletter list', 'news.remove': 'Removed a newsletter subscriber',
     'deal.add': 'Created Buy 1 Take 1 deal', 'deal.edit': 'Changed Buy 1 Take 1 deal', 'deal.delete': 'Deleted Buy 1 Take 1 deal',
     'code.add': 'Created promo code', 'code.edit': 'Changed promo code', 'code.delete': 'Deleted promo code',
     'user.add': 'Added staff', 'user.edit': 'Edited staff', 'user.delete': 'Deleted staff', 'user.password': 'Changed own password', login: 'Signed in', 'login.failed': 'Failed sign-in',

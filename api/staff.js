@@ -20,6 +20,7 @@ import { categories } from '../lib/staff/categories.js';
 import { attendance, dtr } from '../lib/staff/dtr.js';
 import { schedules } from '../lib/staff/schedules.js';
 import { payroll } from '../lib/staff/payroll.js';
+import { reports } from '../lib/staff/rangereports.js';
 
 const ROUTES = {
   login:    [['GET', 'POST'], login],
@@ -53,6 +54,7 @@ const ROUTES = {
   dtr:         [['GET', 'PUT', 'DELETE'], dtr],        // admin: everyone's attendance (permission: attendance)
   schedules:   [['GET', 'POST', 'PUT', 'DELETE'], schedules], // work schedules + assignments (permission: attendance)
   payroll:     [['GET', 'POST', 'PUT'], payroll],      // payroll (permission: payroll, confidential)
+  reports:     [['GET'], reports],                     // sales breakdown, daily cash, shifts, inventory for any dates (Excel / PDF)
 };
 const wrapped = Object.fromEntries(Object.entries(ROUTES).map(([k, [methods, fn]]) => [k, route(methods, async (req, res) => { await ensureSchema(); return fn(req, res); })]));
 
