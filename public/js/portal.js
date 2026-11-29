@@ -87,6 +87,7 @@
       data = await api('/api/staff/attendance' + (month ? `?month=${month}` : ''));
       clockOffset = new Date(data.serverTime) - Date.now();
       render();
+      if (!sr) loadSR();
     } catch (err) {
       if (err.status === 401) return showLogin();
       if (err.status === 403 && /temporary password/.test(err.message)) return showPw(true);
@@ -115,6 +116,8 @@
     const msgs = [];
     if (r.lateMin) msgs.push(`Late by ${hm(r.lateMin)}.`);
     if (r.flags?.includes('Timed in after the deadline')) msgs.push(`Timed in after the ${t12(s.deadline)} deadline, so today counts as absent. Talk to your admin if there was a reason.`);
+    if (r.earlyMin && r.status === 'working' && serverNow() < new Date(r.countFrom)) msgs.push(`You're early. Your hours start counting at ${fmtTime(r.countFrom)} (your schedule).`);
+    else if (r.earlyMin && r.timeIn) msgs.push(`Timed in early; hours counted from ${fmtTime(r.countFrom)}.`);
     if (r.status === 'working' && r.expectedOut) msgs.push(`Your ${s.requiredHours} hours are done at about ${fmtTime(r.expectedOut)}.`);
     if (r.timeOut && r.completion === 'undertime') msgs.push(`${hm(r.undertimeMin)} short of ${s.requiredHours} hours.`);
     if (r.timeOut && r.overtimeMin) msgs.push(`${hm(r.overtimeMin)} overtime.`);
@@ -126,6 +129,7 @@
     b.hidden = !can || !!r.timeOut;
     b.textContent = r.timeIn ? '⏹ Time out' : '▶ Time in';
     b.classList.toggle('out', !!r.timeIn);
+    renderEarly();
     $('#locHint').textContent = !can || r.timeOut ? (r.timeOut ? '✓ Done for today. See you next shift!' : '') : d.rules.requireLocation ? `Your location is checked when you tap (must be within ${d.rules.radiusM} m of the shop${d.rules.blockOutside ? '' : '; outside is allowed but flagged'}).` : '';
     // month
     $('#mPick').value = d.month; $('#mPick').max = d.today.slice(0, 7);
@@ -144,7 +148,7 @@
     }
     renderSchedule();
     gpsWatch();
-    clearInterval(tick); tick = setInterval(() => { renderClock(); if (data?.todayRow?.status === 'working') renderHours(); }, 1000); renderClock();
+    clearInterval(tick); tick = setInterval(() => { renderClock(); renderEarly(); const r = data?.todayRow; if (r?.status === 'working') { renderHours(); if (r.earlyMin && !r.startedShown && serverNow() >= new Date(r.countFrom)) { r.startedShown = true; render(); } } }, 1000); renderClock();
   }
   // ---------------------------------------------------------------- my schedule + notifications
   const DAYN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -215,11 +219,22 @@
   setInterval(() => { if (me && !document.hidden && !$('#vHome').hidden && !busy && shopAwake()) load(data?.month === data?.today?.slice(0, 7) ? undefined : data?.month); }, 180000); // new schedules show up without reloading
 
   function renderClock() { $('#hClock').textContent = serverNow().toLocaleTimeString('en-PH', { timeZone: TZ, hour: 'numeric', minute: '2-digit', second: '2-digit' }); }
+  // Time-in opens a set number of minutes before the shift (Attendance rules); until then the button waits.
+  function renderEarly() {
+    const d = data, r = d?.todayRow, b = $('#punchBtn'); if (!r || r.timeIn || !d.earliestIn) { b.disabled = busy; return false; }
+    const wait = serverNow() < new Date(d.earliestIn);
+    b.disabled = wait || busy;
+    if (wait) b.textContent = `⏳ Time in from ${fmtTime(d.earliestIn)}`;
+    else if (b.textContent.startsWith('⏳')) b.textContent = '▶ Time in';
+    const n = $('#punchNote'), msg = `You can time in from ${fmtTime(d.earliestIn)}. Your hours start at ${t12(d.schedule.start)}.`;
+    if (wait) n.textContent = msg; else if (n.textContent === msg) n.textContent = '';
+    return wait;
+  }
   function renderHours() {
     const r = data.todayRow, s = data.schedule;
     let w = r.workedMin;
     if (r.status === 'working' || (r.timeIn && !r.timeOut && r.status === 'absent')) { // live while working
-      const raw = Math.floor((serverNow() - new Date(r.timeIn)) / 60000); w = Math.max(0, raw - (raw > s.breakMin ? s.breakMin : 0));
+      const raw = Math.max(0, Math.floor((serverNow() - new Date(r.countFrom || r.timeIn)) / 60000)); w = Math.max(0, raw - (raw > s.breakMin ? s.breakMin : 0)); // counts from the scheduled start
     }
     const req = r.rest ? 0 : Math.round(s.requiredHours * 60);
     $('#tHours').textContent = hm(w || 0); $('#tReq').textContent = req ? `of ${s.requiredHours}h` : 'rest day';
@@ -253,7 +268,7 @@
     if (busy || !data) return;
     const action = data.todayRow.timeIn ? 'out' : 'in', note = $('#punchNote'), b = $('#punchBtn');
     if (action === 'out' && data.todayRow.completion === 'in_progress') {
-      const r = data.todayRow, raw = Math.floor((serverNow() - new Date(r.timeIn)) / 60000), req = Math.round(data.schedule.requiredHours * 60);
+      const r = data.todayRow, raw = Math.max(0, Math.floor((serverNow() - new Date(r.countFrom || r.timeIn)) / 60000)), req = Math.round(data.schedule.requiredHours * 60);
       if (!r.rest && raw < req && !confirm(`You've worked ${hm(raw)} of ${data.schedule.requiredHours}h. Time out now anyway? It will show as undertime.`)) return;
     }
     busy = true; b.disabled = true; note.classList.remove('err'); note.textContent = '📍 Checking your location…';
@@ -273,6 +288,124 @@
     }
     busy = false; b.disabled = false;
   };
+  // ---------------------------------------------------------------- shift sales report (pop-up store, New Road, store)
+  // Start: location + opening cash + supply counts · during / end: drinks sold, cash & GCash, cash out, supplies · submit.
+  let sr = null, srTimer = null, srBusy = false;
+  const pesoP = (c) => (c < 0 ? '−' : '') + '₱' + (Math.abs(c || 0) / 100).toLocaleString('en-PH', { minimumFractionDigits: Math.abs(c || 0) % 100 ? 2 : 0, maximumFractionDigits: 2 });
+  const toC = (v) => (v === '' || v == null ? null : Math.round(Number(v) * 100));
+  async function loadSR() { try { sr = await api('/api/staff/salesreport'); renderSR(); } catch (err) { if (err.status !== 401) $('#srBox').hidden = true; } }
+  function renderSR() {
+    $('#srBox').hidden = false;
+    const c = sr.current;
+    if (!c) return renderSRStart();
+    const qty = Object.fromEntries((c.items || []).map(i => [i.id, i.qty]));
+    const cats = [...new Set(sr.drinks.map(d => d.catLabel))];
+    const sup = Object.fromEntries((c.supplies || []).map(x => [x.id, x]));
+    $('#srBody').innerHTML = `
+      <p class="sr-where">📍 <b>${esc(c.locationName)}</b> · started ${fmtTime(c.openedAt)} · opening cash <b>${pesoP(c.openingCents)}</b></p>
+      <details class="sr-sec" open><summary><b>🥤 Drinks sold</b> <span class="hint" id="srCups"></span></summary>
+        <input type="search" id="srFind" placeholder="Find a drink" class="sr-find" autocomplete="off">
+        <div class="sr-drinks" id="srDrinks">${cats.map(cl => { const ds = sr.drinks.filter(d => d.catLabel === cl), n = ds.reduce((a, d) => a + (qty[d.id] || 0), 0);
+          return `<details class="sr-grp" ${n ? 'open' : ''}><summary><b>${esc(cl)}</b><span class="sr-grp-n" data-grpn>${n || ''}</span></summary>` + ds.map(d => `
+          <div class="sr-d" data-d="${esc(d.id)}" data-name="${esc(d.name.toLowerCase())}"><span><b>${esc(d.name)}</b><small>${d.oz ? d.oz + ' oz · ' : ''}${pesoP(d.price)}</small></span>
+            <span class="sr-step"><button type="button" data-q="-1" aria-label="One less">−</button><input type="number" inputmode="numeric" min="0" step="1" value="${qty[d.id] || ''}" placeholder="0" data-qty aria-label="${esc(d.name)} sold"><button type="button" data-q="1" aria-label="One more">+</button></span></div>`).join('') + '</details>'; }).join('')}</div></details>
+      <details class="sr-sec" open><summary><b>💵 Money</b></summary>
+        <div class="sr-money">
+          <label>GCash total (₱)<input type="number" inputmode="decimal" min="0" step="0.01" id="srGcash" value="${c.gcashCents ? c.gcashCents / 100 : ''}" placeholder="0"></label>
+          <label>Maya total (₱)<input type="number" inputmode="decimal" min="0" step="0.01" id="srMaya" value="${c.mayaCents ? c.mayaCents / 100 : ''}" placeholder="0"></label>
+          <label>Cash in the drawer now (₱)<input type="number" inputmode="decimal" min="0" step="0.01" id="srClosing" value="${c.closingCents != null ? c.closingCents / 100 : ''}" placeholder="count it at the end"></label>
+        </div>
+        <h4 class="sr-cat">Cash out <small class="hint">(money taken from the drawer: ice, supplies, personal…)</small></h4>
+        <div id="srOuts">${(c.cashOuts || []).map(srOut).join('')}</div>
+        <button type="button" class="linkbtn" id="srAddOut">+ Add cash out</button></details>
+      <details class="sr-sec" open><summary><b>📦 Supplies</b> <span class="hint">(cups, lids, milk…)</span></summary>
+        <div class="sr-sup"><span class="sr-sup-h">Item</span><span class="sr-sup-h">Start</span><span class="sr-sup-h">Received</span><span class="sr-sup-h">Left</span><span class="sr-sup-h">Used</span>
+        ${sr.supplies.map(x => { const v = sup[x.id] || {}; return `<span data-sup="${esc(x.id)}"><b>${esc(x.name)}</b><small>${esc(x.unit)}</small></span>
+          <input type="number" min="0" step="any" inputmode="decimal" data-sk="start" data-sid="${esc(x.id)}" value="${v.start ?? ''}" aria-label="${esc(x.name)} at the start">
+          <input type="number" min="0" step="any" inputmode="decimal" data-sk="added" data-sid="${esc(x.id)}" value="${v.added || ''}" placeholder="0" aria-label="${esc(x.name)} received">
+          <input type="number" min="0" step="any" inputmode="decimal" data-sk="end" data-sid="${esc(x.id)}" value="${v.end ?? ''}" aria-label="${esc(x.name)} left now">
+          <b class="sr-used" data-used="${esc(x.id)}"></b>`; }).join('')}</div></details>
+      <label class="sr-note">Note <small class="hint">(anything your admin should know)</small><textarea id="srNote" rows="2" maxlength="500">${esc(c.note || '')}</textarea></label>
+      <div class="sr-sum" id="srSum"></div>
+      <div class="sr-btns"><button class="btn ghost" type="button" id="srSave">💾 Save</button><button class="btn" type="button" id="srSubmit">✅ Submit report</button></div>
+      <p class="note" id="srNoteMsg" role="status"></p>`;
+    srCalc();
+  }
+  const srOut = (o = {}) => `<div class="sr-out"><select data-oc>${sr.cashOutCategories.map(k => `<option ${k === (o.category || 'Supplies') ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select>
+    <input type="number" inputmode="decimal" min="0" step="0.01" data-oa value="${o.cents ? o.cents / 100 : ''}" placeholder="₱" aria-label="Amount"><input data-on maxlength="120" value="${esc(o.note || '')}" placeholder="What for?" aria-label="What for"><button type="button" class="x sm" data-orm aria-label="Remove">×</button></div>`;
+  function renderSRStart() {
+    const loc0 = sr.recent[0]?.location || sr.locations[0]?.key;
+    $('#srBody').innerHTML = `<p class="hint">Start your report when your shift begins: count the cash in the drawer and your supplies. At the end, enter what you sold and submit.</p>
+      <div class="chips sr-locs" role="radiogroup" aria-label="Where are you working?">${sr.locations.map(l => `<button type="button" data-loc="${esc(l.key)}" aria-pressed="${l.key === loc0}">${esc(l.name)}</button>`).join('')}</div>
+      <label class="sr-open">Cash in the drawer now (₱)<input type="number" inputmode="decimal" min="0" step="0.01" id="srOpening" placeholder="e.g. 1000"></label>
+      <div class="sr-sup sr-sup-start" id="srStartSup"></div>
+      <button class="btn" type="button" id="srStart">▶ Start my shift report</button>
+      <p class="note" id="srNoteMsg" role="status"></p>
+      ${sr.recent.length ? `<h4 class="sr-cat">My recent reports</h4><div class="sr-recent">${sr.recent.map(r => `<div><span>${esc(fmtDate(r.date))} · ${esc(r.locationName)}</span><span>${r.totals.cups} drinks · ${pesoP(r.totals.salesCents)}</span><b class="${r.totals.overShortCents < 0 ? 'bad' : ''}">${r.status === 'reviewed' ? '✓ reviewed' : 'submitted'}${r.totals.overShortCents ? ` · ${r.totals.overShortCents > 0 ? '+' : ''}${pesoP(r.totals.overShortCents)}` : ''}</b></div>`).join('')}</div>` : ''}`;
+    srStartSupplies(loc0);
+  }
+  function srStartSupplies(loc) {
+    $('#srStartSup').dataset.loc = loc;
+    $('#srStartSup').innerHTML = `<span class="sr-sup-h">Supplies now</span><span class="sr-sup-h">Count</span>` + sr.supplies.map(x => `<span><b>${esc(x.name)}</b><small>${esc(x.unit)}</small></span>
+      <input type="number" min="0" step="any" inputmode="decimal" data-start="${esc(x.id)}" value="${x.stock[loc] ?? ''}" placeholder="count" aria-label="${esc(x.name)} now">`).join('');
+  }
+  function srForm() {
+    return {
+      id: sr.current.id,
+      items: [...document.querySelectorAll('#srDrinks [data-d]')].map(r => ({ id: r.dataset.d, qty: +r.querySelector('[data-qty]').value || 0 })).filter(i => i.qty),
+      gcash: $('#srGcash').value, maya: $('#srMaya').value, closingCash: $('#srClosing').value, note: $('#srNote').value,
+      cashOuts: [...document.querySelectorAll('#srOuts .sr-out')].map(o => ({ category: o.querySelector('[data-oc]').value, amount: o.querySelector('[data-oa]').value, note: o.querySelector('[data-on]').value })).filter(o => o.amount !== ''),
+      supplies: sr.supplies.map(x => { const g = (k) => { const v = document.querySelector(`[data-sk="${k}"][data-sid="${x.id}"]`).value; return v === '' ? null : +v; }; return { id: x.id, start: g('start'), added: g('added') || 0, end: g('end') }; }),
+    };
+  }
+  function srCalc() {
+    const f = srForm(), price = Object.fromEntries(sr.drinks.map(d => [d.id, d.price]));
+    const sales = f.items.reduce((a, i) => a + i.qty * (price[i.id] || 0), 0), cups = f.items.reduce((a, i) => a + i.qty, 0);
+    const outs = f.cashOuts.reduce((a, o) => a + (toC(o.amount) || 0), 0), ew = (toC(f.gcash) || 0) + (toC(f.maya) || 0);
+    const closing = toC(f.closingCash), open = sr.current.openingCents;
+    const cashSales = closing == null ? null : closing - open + outs, collected = cashSales == null ? null : cashSales + ew, diff = collected == null ? null : collected - sales;
+    const expected = open + Math.max(0, sales - ew) - outs;
+    $('#srCups').textContent = `· ${cups} drink${cups === 1 ? '' : 's'} · ${pesoP(sales)}`;
+    document.querySelectorAll('#srDrinks .sr-grp').forEach(g => { const n = [...g.querySelectorAll('[data-qty]')].reduce((a, i) => a + (+i.value || 0), 0); g.querySelector('[data-grpn]').textContent = n || ''; });
+    $('#srSum').innerHTML = `<div><span>Sales (menu prices)</span><b>${pesoP(sales)}</b></div><div><span>GCash + Maya</span><b>${pesoP(ew)}</b></div>
+      <div><span>Cash out</span><b>${pesoP(outs)}</b></div><div><span>Cash expected in the drawer</span><b>${pesoP(expected)}</b></div>
+      ${diff == null ? '<div class="sr-wait"><span>Count the cash in the drawer to see if it balances</span></div>' : `<div class="sr-diff ${diff < 0 ? 'short' : diff > 0 ? 'over' : 'even'}"><span>${diff < 0 ? 'Short' : diff > 0 ? 'Over' : 'Balanced ✓'}</span><b>${diff ? pesoP(Math.abs(diff)) : ''}</b></div>`}`;
+    for (const x of f.supplies) { const el = document.querySelector(`[data-used="${x.id}"]`); if (el) el.textContent = x.start != null && x.end != null ? String(Math.round((x.start + x.added - x.end) * 100) / 100) : ''; }
+  }
+  async function srSave(submit = false) {
+    if (srBusy) return; srBusy = true; clearTimeout(srTimer);
+    const n = $('#srNoteMsg'); n.classList.remove('err');
+    try {
+      sr = await api('/api/staff/salesreport', { method: submit ? 'POST' : 'PUT', body: { ...srForm(), ...(submit ? { action: 'submit' } : {}) } });
+      $('#srSaved').textContent = submit ? '' : `Saved ${fmtTime(new Date())}`;
+      if (submit) { renderSR(); toast('✅ Shift report submitted. Thank you!'); }
+    } catch (err) { if (n) { n.textContent = err.message; n.classList.add('err'); } }
+    srBusy = false;
+  }
+  $('#srBody').addEventListener('click', async (e) => {
+    const t = e.target;
+    const step = t.closest('[data-q]'); if (step) { const i = step.parentElement.querySelector('[data-qty]'); i.value = Math.max(0, (+i.value || 0) + +step.dataset.q) || ''; srCalc(); srLater(); return; }
+    if (t.closest('[data-loc]')) { document.querySelectorAll('[data-loc]').forEach(b => b.setAttribute('aria-pressed', String(b === t.closest('[data-loc]')))); srStartSupplies(t.closest('[data-loc]').dataset.loc); return; }
+    if (t.id === 'srAddOut') { $('#srOuts').insertAdjacentHTML('beforeend', srOut()); $('#srOuts .sr-out:last-child [data-oa]').focus(); return; }
+    if (t.closest('[data-orm]')) { t.closest('.sr-out').remove(); srCalc(); srLater(); return; }
+    if (t.id === 'srSave') return srSave(false);
+    if (t.id === 'srSubmit') { if (confirm('Submit your shift report? You can\'t change it after (your admin can reopen it).')) srSave(true); return; }
+    if (t.id === 'srStart') {
+      const n = $('#srNoteMsg'); n.classList.remove('err');
+      const loc = document.querySelector('[data-loc][aria-pressed="true"]')?.dataset.loc;
+      try {
+        sr = await api('/api/staff/salesreport', { method: 'POST', body: { action: 'open', location: loc, openingCash: $('#srOpening').value,
+          supplies: [...document.querySelectorAll('[data-start]')].map(i => ({ id: i.dataset.start, start: i.value === '' ? null : +i.value })) } });
+        renderSR(); toast('Shift report started');
+      } catch (err) { n.textContent = err.message; n.classList.add('err'); }
+    }
+  });
+  const srLater = () => { if (!sr?.current) return; clearTimeout(srTimer); $('#srSaved').textContent = 'Saving…'; srTimer = setTimeout(() => srSave(false), 1500); }; // drafts save by themselves
+  $('#srBody').addEventListener('input', (e) => {
+    if (e.target.id === 'srFind') { const q = e.target.value.trim().toLowerCase(); document.querySelectorAll('#srDrinks .sr-grp').forEach(g => { let any = false; g.querySelectorAll('[data-d]').forEach(r => { r.hidden = !!q && !r.dataset.name.includes(q); if (!r.hidden) any = true; }); g.hidden = !any; if (q) g.open = any; }); return; }
+    if (sr?.current && !e.target.closest('.sr-open')) { srCalc(); srLater(); }
+  });
+
   // back to the app after a while → refresh (times and statuses change)
   document.addEventListener('visibilitychange', () => { if (!document.hidden && me && !$('#vHome').hidden) load(); else gpsWatch(); });
   boot();

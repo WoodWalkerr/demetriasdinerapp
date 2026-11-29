@@ -67,7 +67,7 @@ export default route(['GET'], async (req, res) => {
   const now = new Date();
   const st = openState(s.hours, now);
   res.status(200).json({
-    v: v?.value || '1', build: BUILD, currency: CURRENCY, categories: catObject(s.categories), categoryKinds: Object.fromEntries(s.categories.map((c) => [c.key, c.kind])),
+    v: v?.value || '1', build: BUILD, currency: CURRENCY, categories: catObject(s.categories), sizes: Object.fromEntries(s.categories.map((c) => [c.key, c.kind === 'drink' ? c.oz : null])), categoryKinds: Object.fromEntries(s.categories.map((c) => [c.key, c.kind])),
     accepting: s.accepting && ((online && !qr) || s.payCounter || qr),
     // With your own QR switched on, GCash/Maya go to your QR instead of PayMongo. (No card payments.)
     qrWallets: qr ? [s.qr.image && 'gcash', s.qr.maya?.image && 'maya'].filter(Boolean) : [], // which of your QRs are uploaded

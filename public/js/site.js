@@ -182,6 +182,7 @@
 
   // ---------- catalog ----------
   // Category names come from the server; these are only used until it answers.
+  let SIZES = {}; // drink size in oz per category
   let CAT_LABEL = { hotcoffee: 'Hot Coffee', icedcoffee: 'Iced Coffee', orange: 'Orange District', pistachio: 'Pistachio Infusion', matcha: 'G-Matcha', favorite: "Diner's Favorite",
     boba: 'Boba Tea', fruitlatte: 'Fruit Latte', soda: 'Fruit Soda', silog: 'Silog Meals', snacks: 'Snacks', food: 'Meals', pastries: 'Pastries', others: 'Others' };
   const ART = Object.fromEntries(menu.map(m => [slug(m.n), m]));
@@ -325,7 +326,7 @@
         ${it.left && !it.soldOut ? `<span class="left">Only ${it.left} left</span>` : ''}
         <div class="art">${artFor(it)}</div>
         <div class="card-top"><h3>${esc(it.name)}</h3><span class="price">${counterOnly ? 'At counter' : pr ? `<s>${pesos(it.price)}</s> ${pesos(it.price - pr.off)}` : pesos(it.price)}</span></div>
-        <div class="card-foot"><span class="spec">${CAT_LABEL[it.cat] || ''}</span><button class="add" type="button" data-add="${it.id}" ${it.soldOut || counterOnly ? 'disabled' : ''}>${label}</button></div>
+        <div class="card-foot"><span class="spec">${CAT_LABEL[it.cat] || ''}${SIZES[it.cat] ? ` · ${SIZES[it.cat]} oz` : ''}</span><button class="add" type="button" data-add="${it.id}" ${it.soldOut || counterOnly ? 'disabled' : ''}>${label}</button></div>
       </article>`;
     }).join('') || '<p class="hint-sm">Nothing here right now.</p>';
   }
@@ -1460,6 +1461,7 @@
   function apply(d) {
     cat = d; byId = Object.fromEntries(d.items.map(i => [i.id, i])); addonById = Object.fromEntries(d.addons.map(a => [a.id, a]));
     if (d.categories) CAT_LABEL = d.categories; // in your order (Staff → Products → Categories)
+    SIZES = d.sizes || {};
     window.__catKinds = d.categoryKinds || {};
     renderFilters();
     apiState = 'ready';

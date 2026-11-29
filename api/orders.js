@@ -117,7 +117,7 @@ async function createOrder(req, res) {
   }
 
   const catalog = await loadCatalog();
-  const items = b.items.map((l) => priceLine(l, catalog, { at: scheduled || now }));
+  const items = b.items.map((l) => priceLine(l, catalog, { at: scheduled || now })).map((i) => (i.oz ? { ...i, serve: 'cup' } : i)); // online orders: always a cup
   const subtotal = items.reduce((a, i) => a + i.unitCents * i.qty, 0);
 
   // Pickup or delivery

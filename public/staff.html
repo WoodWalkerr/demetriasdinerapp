@@ -217,6 +217,12 @@
       </div>
       <div class="box" style="margin-top:16px"><h3 id="recentTitle">Recent shifts</h3>
         <div class="table-wrap"><table class="otable"><thead><tr><th>Staff</th><th>Opened</th><th>Closed</th><th class="num">Opening</th><th class="num">Expected</th><th class="num">Counted</th><th class="num">Over / short</th><th></th></tr></thead><tbody id="shiftRows"></tbody></table></div>
+      <div class="box srs-box" data-perm-box="sales" style="margin-top:16px">
+        <div class="view-head" style="margin:0"><div><h3>🧾 Shift sales reports</h3><p class="hint">What each person sold at the pop-up, New Road or the store: drinks, cash, GCash, cash out, supplies. Submitted from the employee portal.</p></div></div>
+        <div class="rng" id="srsRange"><div class="chips rng-q" role="group" aria-label="Quick dates"><button type="button" data-rq="today" aria-pressed="false">Today</button><button type="button" data-rq="yesterday" aria-pressed="false">Yesterday</button><button type="button" data-rq="week" aria-pressed="false">This week</button><button type="button" data-rq="month" aria-pressed="false">This month</button><button type="button" data-rq="lastmonth" aria-pressed="false">Last month</button></div><div class="rng-d"><label>From<input type="date" data-rf="from"></label><label>To<input type="date" data-rf="to"></label></div></div>
+        <div class="row-btns srs-tools"><label class="srs-loc">Location <select id="srsLoc"><option value="">All</option></select></label><a class="btn sm" id="srsXlsx" href="#">⬇ Excel</a><a class="btn ghost sm" id="srsPdf" href="#" target="_blank" rel="noopener">⬇ PDF</a><span class="hint" id="srsSum"></span></div>
+        <div class="table-wrap"><table class="otable srs-table"><thead><tr><th>Date</th><th>Location</th><th>Staff</th><th class="num">Drinks</th><th class="num">Sales</th><th class="num">Cash out</th><th class="num">GCash + Maya</th><th class="num">Collected</th><th class="num">Over / short</th><th>Status</th></tr></thead><tbody id="srsRows"></tbody></table></div>
+      </div>
       <div class="box cs-box" data-perm-box="sales" style="margin-top:16px">
         <div class="view-head" style="margin:0"><div><h3>📊 Daily cash summary</h3><p class="hint">Opening cash, sales by payment, cash in / out, expected vs counted cash, over / short, per day.</p></div></div>
         <div class="rng" id="csRange"><div class="chips rng-q" role="group" aria-label="Quick dates"><button type="button" data-rq="today" aria-pressed="false">Today</button><button type="button" data-rq="yesterday" aria-pressed="false">Yesterday</button><button type="button" data-rq="week" aria-pressed="false">This week</button><button type="button" data-rq="month" aria-pressed="false">This month</button><button type="button" data-rq="lastmonth" aria-pressed="false">Last month</button></div><div class="rng-d"><label>From<input type="date" data-rf="from"></label><label>To<input type="date" data-rf="to"></label></div></div>
@@ -231,7 +237,7 @@
   <section class="view" id="view-products" aria-label="Products and stock" hidden>
     <div class="wrap">
       <div class="view-head"><h1>Products &amp; stock</h1>
-        <div class="seg-tabs" role="group" aria-label="Section"><button type="button" data-ptab="items" aria-pressed="true">Products</button><button type="button" data-ptab="addons" aria-pressed="false">Add-ons</button><button type="button" data-ptab="log" aria-pressed="false">Stock log</button></div>
+        <div class="seg-tabs" role="group" aria-label="Section"><button type="button" data-ptab="items" aria-pressed="true">Products</button><button type="button" data-ptab="addons" aria-pressed="false">Add-ons</button><button type="button" data-ptab="supplies" aria-pressed="false">Supplies</button><button type="button" data-ptab="log" aria-pressed="false">Stock log</button></div>
       </div>
       <div id="pt-items">
         <div class="filters-bar">
@@ -246,7 +252,7 @@
           <div class="row-btns inv-dl"><a class="btn ghost sm" id="invXlsx" href="#">⬇ Excel</a><a class="btn ghost sm" id="invPdf" href="#" target="_blank" rel="noopener">⬇ PDF</a></div>
         </div>
         <details class="box cats-box" id="catsBox">
-          <summary>🗂️ <b>Categories</b> <span class="hint">· add, rename, and drag to set the order they show on the website (also in "All") and the POS</span></summary>
+          <summary>🗂️ <b>Categories</b> <span class="hint">· add, rename, drag to set the order, and set each drink's size (oz) and how it's served for dine-in (glass or cup; takeout and online orders always get a cup)</span></summary>
           <ol class="cat-list" id="catRows"></ol>
           <form class="cat-add" id="catAddForm" data-perm-box="edit_prices">
             <div class="field grow"><label for="caName">New category</label><input id="caName" maxlength="40" placeholder="e.g. Biscoff Series"></div>
@@ -280,6 +286,18 @@
             <button class="btn" type="submit">Add add-on</button>
           </div>
         </form>
+      </div>
+      <div id="pt-supplies" hidden>
+        <p class="hint">Cups, lids, straws, milk, ice… counted <b>per location</b>. Employees update them with their shift sales report (start count, received, left at the end); here you record deliveries, counts and add new items.</p>
+        <div class="table-wrap"><table class="otable sup-table"><thead id="supHead"></thead><tbody id="supRows"></tbody></table></div>
+        <form class="sup-move" id="supMove" data-perm-box="inventory">
+          <b>Record stock</b>
+          <select id="smItem" aria-label="Supply"></select><select id="smLoc" aria-label="Location"></select>
+          <select id="smMode" aria-label="What happened"><option value="add">+ Received</option><option value="remove">− Used / thrown out</option><option value="set">= Count (set to)</option></select>
+          <input id="smQty" type="number" min="0" step="any" placeholder="qty" aria-label="Quantity"><input id="smWhy" maxlength="120" placeholder="Reason (e.g. delivery)" aria-label="Reason">
+          <button class="btn sm" type="submit">Save</button>
+        </form>
+        <form class="sup-add" id="supAdd" data-perm-box="inventory"><b>Add a supply</b><input id="saName" maxlength="40" placeholder="e.g. Cups 12 oz" aria-label="Name"><input id="saUnit" maxlength="12" placeholder="unit (pcs, L, kg)" aria-label="Unit"><input id="saLow" type="number" min="0" step="any" placeholder="alert below" aria-label="Low stock alert"><button class="btn ghost sm" type="submit">Add</button></form>
       </div>
       <div id="pt-log" hidden>
         <div class="table-wrap"><table class="otable"><thead><tr><th>When</th><th>Product</th><th class="num">Change</th><th class="num">Stock after</th><th>Reason</th><th>Staff</th></tr></thead><tbody id="logRows"></tbody></table></div>
@@ -330,6 +348,7 @@
           <div><b>Sales breakdown</b><small>Totals, by day, product, category, payment, order type, hour, weekday and staff</small><span><a class="btn sm" data-rk="summary" data-fmt="xlsx" href="#">Excel</a><a class="btn ghost sm" data-rk="summary" data-fmt="pdf" href="#" target="_blank" rel="noopener">PDF</a></span></div>
           <div><b>Daily cash summary</b><small>Opening cash, cash / GCash / Maya, cash in / out, expected vs counted, over / short</small><span><a class="btn sm" data-rk="cash" data-fmt="xlsx" href="#">Excel</a><a class="btn ghost sm" data-rk="cash" data-fmt="pdf" href="#" target="_blank" rel="noopener">PDF</a></span></div>
           <div><b>Shifts</b><small>Every shift: who, when, sales, cash counted, over / short</small><span><a class="btn sm" data-rk="shifts" data-fmt="xlsx" href="#">Excel</a><a class="btn ghost sm" data-rk="shifts" data-fmt="pdf" href="#" target="_blank" rel="noopener">PDF</a></span></div>
+          <div data-perm-box="finance"><b>Expenses &amp; inventory</b><small>Cash out, business and personal expenses by category, product and supply stock movement</small><span><a class="btn sm" data-rk="expenses" data-fmt="xlsx" href="#">Excel</a><a class="btn ghost sm" data-rk="expenses" data-fmt="pdf" href="#" target="_blank" rel="noopener">PDF</a></span></div>
           <div><b>Inventory</b><small>Sold in these dates and stock left now</small><span><a class="btn sm" data-rk="inventory" data-fmt="xlsx" href="#">Excel</a><a class="btn ghost sm" data-rk="inventory" data-fmt="pdf" href="#" target="_blank" rel="noopener">PDF</a></span></div>
           <div><b>Raw data (CSV)</b><small>For your own spreadsheets</small><span class="rep-csv"><a class="linkbtn" data-ex="orders" href="#">All orders</a><a class="linkbtn" data-ex="items" href="#">Item sales</a><a class="linkbtn" data-ex="daily" href="#">Daily totals</a><a class="linkbtn" data-ex="cash" href="#">Cash in/out</a><a class="linkbtn" data-ex="stock" href="#">Stock log</a></span></div>
         </div>
@@ -370,6 +389,12 @@
       <div class="box" style="margin-top:16px">
         <h3>Product profitability this month</h3>
         <div class="table-wrap"><table class="otable"><thead><tr><th>Product</th><th class="num">Sold</th><th class="num">Revenue</th><th class="num">Cost of goods</th><th class="num">Profit</th><th class="num">Margin</th></tr></thead><tbody id="profRows"></tbody></table></div>
+      </div>
+      <div class="box exr-box">
+        <div class="view-head" style="margin:0"><div><h3>💸 Expenses &amp; inventory report</h3><p class="hint">Cash out, business and personal expenses by category, and stock movement (products + supplies per location), for any dates.</p></div></div>
+        <div class="rng" id="exrRange"><div class="chips rng-q" role="group" aria-label="Quick dates"><button type="button" data-rq="today" aria-pressed="false">Today</button><button type="button" data-rq="yesterday" aria-pressed="false">Yesterday</button><button type="button" data-rq="week" aria-pressed="false">This week</button><button type="button" data-rq="month" aria-pressed="false">This month</button><button type="button" data-rq="lastmonth" aria-pressed="false">Last month</button></div><div class="rng-d"><label>From<input type="date" data-rf="from"></label><label>To<input type="date" data-rf="to"></label></div></div>
+        <div class="row-btns exr-dl"><a class="btn sm" id="exrXlsx" href="#">⬇ Excel</a><a class="btn ghost sm" id="exrPdf" href="#" target="_blank" rel="noopener">⬇ PDF</a></div>
+        <div id="exrView"></div>
       </div>
       <div class="box export-box">
         <div><h3>Download</h3><p class="hint">For your records or your accountant.</p></div>
@@ -647,6 +672,7 @@
         <label class="switchrow" for="asOn" style="margin-top:12px"><input type="checkbox" class="toggle" id="asOn"> Attendance on (employees can time in / out)</label>
         <p class="pt-alert info">🗓️ Time in / time out, required hours, grace, time-in deadline, break and days off are now set per schedule in the <a href="#schedules"><b>Schedules</b></a> tab (the default is <b>Regular</b>, 9 AM – 7 PM, 10 hours).</p>
         <div class="row4">
+          <div class="field"><label for="asEarly">Earliest time-in (minutes before the shift)</label><input id="asEarly" type="number" min="0" max="240" step="5"></div>
           <div class="field"><label for="asAfter">A time-in after the deadline counts as</label><select id="asAfter"><option value="absent">Absent</option><option value="late">Late</option></select></div>
         </div>
         <h4 class="tiers-h">Location check</h4>
@@ -921,6 +947,15 @@
     <p class="note" id="rtNote" role="status"></p>
     <div class="sc-form-foot"><button class="btn ghost" type="button" id="rtCancel">Cancel</button><button class="btn" type="submit">Save rates</button></div>
   </form>
+</dialog>
+
+<dialog id="srsDlg" class="srs-dlg" aria-labelledby="srsTitle">
+  <div class="dlg">
+    <div class="sc-form-head"><div><p class="eyebrow" id="srsWho"></p><h3 id="srsTitle">Shift report</h3></div><button class="x sm" type="button" id="srsClose" aria-label="Close">×</button></div>
+    <div id="srsBody"></div>
+    <div class="row-btns"><a class="btn ghost sm" id="srsOneX" href="#">⬇ Excel</a><a class="btn ghost sm" id="srsOneP" href="#" target="_blank" rel="noopener">⬇ PDF</a><span style="flex:1"></span><button class="btn ghost" type="button" id="srsReopen">↺ Reopen for changes</button><button class="btn" type="button" id="srsReview">✓ Mark reviewed</button></div>
+    <p class="note" id="srsNote" role="status"></p>
+  </div>
 </dialog>
 
 <dialog id="prDlg" class="pr-dlg" aria-labelledby="prTitle">

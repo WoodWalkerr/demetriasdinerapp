@@ -149,7 +149,7 @@
     return `<span class="pay-badge">${o.source === 'pos' ? 'POS · ' : ''}${esc(parts)} <span class="pill ${o.paymentStatus}">${PAYST[o.paymentStatus] || o.paymentStatus}</span></span>`;
   };
   const promoTag = (i) => (i.promo ? `<small class="promo-t">${esc(i.promo.name)} −${money(i.promo.offCents)}${i.qty > 1 ? ' each' : ''}</small>` : '');
-  const itemLine = (i) => `${i.qty} × ${esc(i.name)}${i.opts ? `<small>${esc(i.opts)}</small>` : ''}${promoTag(i)}${(i.addons || []).length ? `<small class="adds">+ ${i.addons.map(a => esc(a.name)).join(', ')}</small>` : ''}${i.note ? `<small class="item-note">📝 ${esc(i.note)}</small>` : ''}`;
+  const itemLine = (i) => `${i.qty} × ${esc(i.name)}${i.oz ? `<small class="sz">${i.oz} oz${i.serve ? ` · ${i.serve === 'glass' ? 'Glass' : 'Cup'}` : ''}</small>` : ''}${i.opts ? `<small>${esc(i.opts)}</small>` : ''}${promoTag(i)}${(i.addons || []).length ? `<small class="adds">+ ${i.addons.map(a => esc(a.name)).join(', ')}</small>` : ''}${i.note ? `<small class="item-note">📝 ${esc(i.note)}</small>` : ''}`;
   const itemsText = (o) => o.items.map(i => `${i.qty}× ${esc(i.name)}${(i.addons || []).length ? ' +' + i.addons.length : ''}`).join(', ');
 
   // ===================================================================== state
@@ -252,7 +252,7 @@
     if (link?.hidden) tab = $$('.tabs a').find(a => !a.hidden)?.dataset.tab || 'board'; // first tab this person may use
     TABS.forEach(t => { $('#view-' + t).hidden = t !== tab; });
     $$('.tabs a').forEach(a => a.dataset.tab === tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
-    ({ orders: loadHistory, shift: () => { loadShift(); loadCashSum(); }, sales: () => { loadDashboard(); loadReport(); loadRep(); }, finance: loadFinance, products: renderProducts, users: loadUsers, settings: () => { renderSettings(); loadCodes(); loadDeals(); }, pos: renderPosMenu, activity: loadActivity, attendance: loadAttendance, schedules: () => loadSchedules(), payroll: () => { loadPayroll(pyPeriod); loadPyHist(); } }[tab] || (() => {}))();
+    ({ orders: loadHistory, shift: () => { loadShift(); loadCashSum(); loadSRS(); }, sales: () => { loadDashboard(); loadReport(); loadRep(); }, finance: () => { loadFinance(); loadExr(); }, products: renderProducts, users: loadUsers, settings: () => { renderSettings(); loadCodes(); loadDeals(); }, pos: renderPosMenu, activity: loadActivity, attendance: loadAttendance, schedules: () => loadSchedules(), payroll: () => { loadPayroll(pyPeriod); loadPyHist(); } }[tab] || (() => {}))();
   }
   window.addEventListener('hashchange', route);
 
@@ -386,7 +386,7 @@
     const s = att.settings;
     if (!document.activeElement?.closest?.('#attSetBox')) {
       $('#asOn').checked = s.enabled; $('#asAfter').value = s.afterDeadline;
-      $('#asLoc').checked = s.requireLocation; $('#asRadius').value = s.radiusM; $('#asBlock').checked = s.blockOutside; if ($('#asNotes')) $('#asNotes').value = s.guideNotes || '';
+      $('#asLoc').checked = s.requireLocation; $('#asRadius').value = s.radiusM; $('#asEarly').value = s.earlyInMin ?? 30; $('#asBlock').checked = s.blockOutside; if ($('#asNotes')) $('#asNotes').value = s.guideNotes || '';
     }
     const sh = att.shop;
     $('#asShop').innerHTML = sh ? `Shop location: <b>${sh.lat.toFixed(5)}, ${sh.lng.toFixed(5)}</b> ${sh.from === 'delivery' ? '(the store pin from Delivery settings)' : '(set here)'} · <a href="https://www.google.com/maps?q=${sh.lat},${sh.lng}" target="_blank" rel="noopener">check on the map</a>`
@@ -397,7 +397,7 @@
   const saveAttSettings = async (extra = {}) => {
     try {
       const r = await api('/api/staff/dtr', { method: 'PUT', body: { settings: { enabled: $('#asOn').checked, afterDeadline: $('#asAfter').value,
-        requireLocation: $('#asLoc').checked, radiusM: $('#asRadius').value, blockOutside: $('#asBlock').checked, ...($('#asNotes') ? { guideNotes: $('#asNotes').value } : {}), ...extra } } });
+        requireLocation: $('#asLoc').checked, radiusM: $('#asRadius').value, earlyInMin: $('#asEarly').value, blockOutside: $('#asBlock').checked, ...($('#asNotes') ? { guideNotes: $('#asNotes').value } : {}), ...extra } } });
       Object.assign(att, r); document.activeElement?.blur?.(); renderAttSettings(); renderAttToday(); toast('Attendance rules saved'); loadAttendance();
     } catch (err) { fail(err); }
   };
@@ -1024,7 +1024,7 @@
         ${o.paymentId ? `<dt>PayMongo ID</dt><dd class="mono">${esc(o.paymentId)}</dd>` : ''}
         ${o.refundId ? `<dt>Refund ID</dt><dd class="mono">${esc(o.refundId)}</dd>` : ''}
       </dl>
-      <div class="d-items">${o.items.map(i => `<div><b>${i.qty} × ${esc(i.name)}</b><span>${money(i.unitCents * i.qty)}</span>${i.opts ? `<small>${esc(i.opts)}</small>` : ''}${promoTag(i)}${(i.addons || []).map(a => `<small>+ ${esc(a.name)} (${money(a.cents)} each)</small>`).join('')}${i.note ? `<small class="item-note">📝 ${esc(i.note)}</small>` : ''}</div>`).join('')}</div>
+      <div class="d-items">${o.items.map(i => `<div><b>${i.qty} × ${esc(i.name)}</b><span>${money(i.unitCents * i.qty)}</span>${i.oz ? `<small class="sz">${i.oz} oz${i.serve ? ` · ${i.serve === 'glass' ? 'Glass' : 'Cup'}` : ''}</small>` : ''}${i.opts ? `<small>${esc(i.opts)}</small>` : ''}${promoTag(i)}${(i.addons || []).map(a => `<small>+ ${esc(a.name)} (${money(a.cents)} each)</small>`).join('')}${i.note ? `<small class="item-note">📝 ${esc(i.note)}</small>` : ''}</div>`).join('')}</div>
       ${o.note ? `<div class="nt" style="background:var(--surface);padding:10px 12px;border-radius:10px">“${esc(o.note)}”</div>` : ''}
       ${o.deliveryFeeCents ? `<div class="r2"><span>Delivery fee</span><span>${money(o.deliveryFeeCents)}</span></div>` : ''}
       <div class="total">Total <span>${money(o.totalCents)}</span></div>
@@ -1195,7 +1195,7 @@
       const off = p.soldOut || p.price == null, pr = posPromo(p), dl = (catalog.deals || []).find(x => x.productIds.includes(p.id) && dealOn(x));
       return `<button class="pos-item ${p.soldOut ? 'sold' : ''} ${pr ? 'promo' : ''}" type="button" data-pos="${p.id}" ${off ? 'disabled' : ''}>
         <small>${p.soldOut ? 'Sold out' : p.price == null ? 'No price yet' : pr ? `${esc(pr.promo.name)} −${pr.promo.pct}%` : CAT[p.cat]}${p.stock != null && !p.soldOut ? ` · ${p.stock} left` : ''}</small>
-        ${dl ? '<i class="b1t1-tag">B1T1</i>' : ''}<b>${esc(p.name)}</b><span>${p.price == null ? '—' : pr ? `<s>${money(p.price)}</s> ${money(p.price - pr.off)}` : money(p.price)}</span></button>`;
+        ${dl ? '<i class="b1t1-tag">B1T1</i>' : ''}<b>${esc(p.name)}</b>${catalog.sizes?.[p.cat]?.oz ? `<em class="pos-oz">${catalog.sizes[p.cat].oz} oz</em>` : ''}<span>${p.price == null ? '—' : pr ? `<s>${money(p.price)}</s> ${money(p.price - pr.off)}` : money(p.price)}</span></button>`;
     }).join('');
   }
   $('#posCats').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; posCat = b.dataset.c; renderPosMenu(); });
@@ -1354,7 +1354,7 @@
     $('#receipt').innerHTML = `
       <h3 id="rcptTitle">Demetria's Diner</h3>
       <p class="c">Come for the drinks, stay for the comfort<br>${fmtDT(o.paidAt || o.createdAt)} · #${esc(o.code)}<br>${esc(o.source === 'pos' ? o.pickupLabel : o.orderType)}${o.name && o.name !== 'Walk-in' ? ' · ' + esc(o.name) : ''}${o.staffName ? '<br>Cashier: ' + esc(o.staffName) : ''}</p><hr>
-      ${o.items.map(i => `<div class="r"><span>${i.qty} × ${esc(i.name)}${i.opts ? `<small>${esc(i.opts)}</small>` : ''}${promoTag(i)}${(i.addons || []).map(a => `<small>+ ${esc(a.name)} ${money(a.cents)}</small>`).join('')}${i.note ? `<small>📝 ${esc(i.note)}</small>` : ''}</span><span>${money(i.unitCents * i.qty)}</span></div>`).join('')}<hr>
+      ${o.items.map(i => `<div class="r"><span>${i.qty} × ${esc(i.name)}${i.oz ? `<small class="sz">${i.oz} oz${i.serve ? ` · ${i.serve === 'glass' ? 'Glass' : 'Cup'}` : ''}</small>` : ''}${i.opts ? `<small>${esc(i.opts)}</small>` : ''}${promoTag(i)}${(i.addons || []).map(a => `<small>+ ${esc(a.name)} ${money(a.cents)}</small>`).join('')}${i.note ? `<small>📝 ${esc(i.note)}</small>` : ''}</span><span>${money(i.unitCents * i.qty)}</span></div>`).join('')}<hr>
       <div class="r"><span>Subtotal</span><span>${money(o.subtotalCents)}</span></div>
       ${o.discountCents ? `<div class="r"><span>${esc(o.discountType)}</span><span>−${money(o.discountCents)}</span></div>` : ''}
       ${o.deliveryFeeCents ? `<div class="r"><span>Delivery fee</span><span>${money(o.deliveryFeeCents)}</span></div>` : ''}
@@ -1527,6 +1527,67 @@
       $('#csFoot').innerHTML = days.length > 1 ? `<tr><td><b>Total</b></td><td class="num">${T.shifts}</td><td class="num">${money(T.openingCents)}</td><td class="num">${money(T.byMethod.cash)}</td><td class="num">${money(T.byMethod.gcash)}</td><td class="num">${money(T.byMethod.paymaya)}</td><td class="num">${money(T.byMethod.qrph)}</td><td class="num">${money(T.cashInCents)}</td><td class="num">${money(T.cashOutCents)}</td><td class="num">${money(T.expectedCents)}</td><td class="num">${money(T.countedCents)}</td><td class="num"><b>${money(T.overShortCents)}</b></td></tr>` : '';
     } catch (err) { $('#csRows').innerHTML = `<tr><td colspan="12" class="note err">${esc(err.message)}</td></tr>`; }
   }
+  // ---- shift sales reports (employees submit them from the portal)
+  const srsR = rangeBox($('#srsRange'), () => loadSRS(), 'week');
+  let srs = null, srsCur = null;
+  const srsStatus = (r) => r.status === 'open' ? '<span class="att-chip warn">In progress</span>' : r.status === 'reviewed' ? '<span class="att-chip ok">Reviewed</span>' : '<span class="att-chip">Submitted</span>';
+  const osTxt = (c) => (c == null ? '—' : `<b class="${c < 0 ? 'bad' : c > 0 ? 'warn-t' : 'ok'}">${c > 0 ? '+' : ''}${money(c)}</b>`);
+  async function loadSRS() {
+    if (!me || !can('sales')) return;
+    const q = `${srsR.qs()}${$('#srsLoc').value ? `&location=${$('#srsLoc').value}` : ''}`;
+    $('#srsXlsx').href = `/api/staff/salesreport?list=1&${q}&format=xlsx`; $('#srsPdf').href = `/api/staff/salesreport?list=1&${q}&format=pdf&inline=1`;
+    try {
+      srs = await api(`/api/staff/salesreport?list=1&${q}`);
+      if ($('#srsLoc').options.length <= 1) $('#srsLoc').insertAdjacentHTML('beforeend', srs.locations.map(l => `<option value="${esc(l.key)}">${esc(l.name)}</option>`).join(''));
+      const T = srs.totals;
+      $('#srsSum').textContent = srs.reports.length ? `${T.reports} submitted${T.open ? ` · ${T.open} in progress` : ''} · ${T.cups} drinks · ${money(T.salesCents)} · over/short ${money(T.overShortCents)}` : '';
+      $('#srsRows').innerHTML = srs.reports.map(r => { const t = r.totals; return `<tr data-srs="${esc(r.id)}" class="clickable"><td>${aDate(r.date)}</td><td>${esc(r.locationName)}</td><td>${esc(r.staffName)}</td>
+        <td class="num">${t.cups}</td><td class="num">${money(t.salesCents)}</td><td class="num">${money(t.cashOutCents)}</td><td class="num">${money(t.gcashCents + t.mayaCents)}</td><td class="num">${t.collectedCents == null ? '—' : money(t.collectedCents)}</td><td class="num">${r.status === 'open' ? '—' : osTxt(t.overShortCents)}</td><td>${srsStatus(r)}</td></tr>`; }).join('')
+        || '<tr><td colspan="10" class="hint">No shift reports on these dates.</td></tr>';
+    } catch (err) { $('#srsRows').innerHTML = `<tr><td colspan="10" class="note err">${esc(err.message)}</td></tr>`; }
+  }
+  $('#srsLoc').onchange = () => loadSRS();
+  function showSRS(r) {
+    srsCur = r; const t = r.totals;
+    $('#srsWho').textContent = `${r.staffName} · ${r.locationName}`; $('#srsTitle').textContent = aDate(r.date);
+    $('#srsOneX').href = `/api/staff/salesreport?id=${encodeURIComponent(r.id)}&format=xlsx`; $('#srsOneP').href = `/api/staff/salesreport?id=${encodeURIComponent(r.id)}&format=pdf&inline=1`;
+    const kv = (k, v) => `<div><span>${k}</span><b>${v}</b></div>`;
+    $('#srsBody').innerHTML = `<p class="hint">${srsStatus(r)} · started ${fmtTime(r.openedAt)}${r.submittedAt ? ` · submitted ${fmtTime(r.submittedAt)}` : ''}</p>
+      <div class="srs-kv">${kv('Drinks sold', t.cups)}${kv('Sales (menu prices)', money(t.salesCents))}${kv('Opening cash', money(t.openingCents))}${kv('Closing cash', t.closingCents == null ? '—' : money(t.closingCents))}
+        ${kv('Cash out', money(t.cashOutCents) + (t.personalCents ? ` <small>(${money(t.personalCents)} personal)</small>` : ''))}${kv('Cash sales', t.cashSalesCents == null ? '—' : money(t.cashSalesCents))}${kv('GCash', money(t.gcashCents))}${kv('Maya', money(t.mayaCents))}
+        ${kv('Collected', t.collectedCents == null ? '—' : money(t.collectedCents))}${kv('Over / short', osTxt(t.overShortCents))}</div>
+      <h4>Drinks</h4><div class="table-wrap"><table class="otable"><tbody>${t.items.map(i => `<tr><td>${esc(i.name)}${i.oz ? ` <small class="sz">${i.oz} oz</small>` : ''}</td><td class="num">${i.qty} × ${money(i.price)}</td><td class="num">${money(i.lineCents)}</td></tr>`).join('') || '<tr><td class="hint">None.</td></tr>'}</tbody></table></div>
+      ${r.cashOuts.length ? `<h4>Cash out</h4><div class="table-wrap"><table class="otable"><tbody>${r.cashOuts.map(c => `<tr><td>${esc(c.category)}</td><td>${esc(c.note)}</td><td class="num">${money(c.cents)}</td></tr>`).join('')}</tbody></table></div>` : ''}
+      <h4>Supplies</h4><div class="table-wrap"><table class="otable"><thead><tr><th>Item</th><th class="num">Start</th><th class="num">Received</th><th class="num">Used</th><th class="num">Left</th></tr></thead><tbody>${t.supplies.map(x => `<tr><td>${esc(x.name)} <small class="hint">${esc(x.unit)}</small></td><td class="num">${x.start ?? '—'}</td><td class="num">${x.added || 0}</td><td class="num"><b>${x.used ?? '—'}</b></td><td class="num">${x.end ?? '—'}</td></tr>`).join('')}</tbody></table></div>
+      ${r.note ? `<p class="srs-note">“${esc(r.note)}”</p>` : ''}`;
+    $('#srsReview').hidden = r.status !== 'submitted'; $('#srsReopen').hidden = r.status === 'open';
+    $('#srsNote').textContent = ''; if (!$('#srsDlg').open) $('#srsDlg').showModal();
+  }
+  $('#srsRows').addEventListener('click', async e => { const tr = e.target.closest('[data-srs]'); if (!tr) return; try { showSRS(await api(`/api/staff/salesreport?id=${encodeURIComponent(tr.dataset.srs)}`)); } catch (err) { fail(err); } });
+  $('#srsClose').onclick = () => $('#srsDlg').close();
+  const srsAct = async (action, msg) => { try { showSRS(await api('/api/staff/salesreport', { method: 'POST', body: { action, id: srsCur.id } })); toast(msg); loadSRS(); } catch (err) { $('#srsNote').textContent = err.message; $('#srsNote').classList.add('err'); } };
+  $('#srsReview').onclick = () => srsAct('review', 'Marked reviewed');
+  $('#srsReopen').onclick = () => { if (confirm('Reopen this report so the employee can fix it? Its supply counts are taken back until they submit again.')) srsAct('reopen', 'Reopened'); };
+
+  // ---- supplies per location (Products → Supplies)
+  let sup = null;
+  async function loadSupplies() { try { sup = await api('/api/staff/supplies'); renderSupplies(); } catch (err) { fail(err); } }
+  function renderSupplies() {
+    const L = sup.locations;
+    $('#supHead').innerHTML = `<tr><th>Supply</th><th>Unit</th>${L.map(l => `<th class="num">${esc(l.name)}</th>`).join('')}<th class="num">Alert below</th><th></th></tr>`;
+    $('#supRows').innerHTML = sup.supplies.map(x => `<tr class="${x.active ? '' : 'muted'}"><td><b>${esc(x.name)}</b></td><td>${esc(x.unit)}</td>
+      ${L.map(l => { const q = x.stock[l.key]; const low = q != null && x.lowAt != null && q <= x.lowAt; return `<td class="num"><b class="${low ? 'bad' : ''}">${q ?? '—'}</b>${low ? ' <small class="bad">low</small>' : ''}</td>`; }).join('')}
+      <td class="num">${x.lowAt ?? '—'}</td><td>${can('inventory') ? `<button type="button" class="linkbtn" data-supon="${esc(x.id)}">${x.active ? 'Hide' : 'Show'}</button>` : ''}</td></tr>`).join('');
+    $('#smItem').innerHTML = sup.supplies.filter(x => x.active).map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('');
+    $('#smLoc').innerHTML = L.map(l => `<option value="${esc(l.key)}">${esc(l.name)}</option>`).join('');
+  }
+  $('#supRows').addEventListener('click', async e => { const b = e.target.closest('[data-supon]'); if (!b) return; const x = sup.supplies.find(y => y.id === b.dataset.supon);
+    try { sup = await api('/api/staff/supplies', { method: 'PUT', body: { id: x.id, supply: { active: !x.active } } }); renderSupplies(); } catch (err) { fail(err); } });
+  $('#supMove').addEventListener('submit', async e => { e.preventDefault();
+    try { sup = await api('/api/staff/supplies', { method: 'POST', body: { move: { id: $('#smItem').value, location: $('#smLoc').value, mode: $('#smMode').value, qty: $('#smQty').value, reason: $('#smWhy').value } } }); $('#smQty').value = ''; $('#smWhy').value = ''; renderSupplies(); toast('Stock saved'); } catch (err) { fail(err); } });
+  $('#supAdd').addEventListener('submit', async e => { e.preventDefault();
+    try { sup = await api('/api/staff/supplies', { method: 'POST', body: { supply: { name: $('#saName').value, unit: $('#saUnit').value, lowAt: $('#saLow').value } } }); $('#supAdd').reset(); renderSupplies(); toast('Supply added'); } catch (err) { fail(err); } });
+
   $('#shiftRows').addEventListener('click', async e => {
     const r = e.target.closest('[data-shift]'); if (r) { try { showShiftReport(await api(`/api/staff/shift?id=${encodeURIComponent(r.dataset.shift)}`)); } catch (err) { fail(err); } return; }
     const f = e.target.closest('[data-force]');
@@ -1556,7 +1617,7 @@
 
   // ===================================================================== PRODUCTS
   let ptab = 'items';
-  $$('[data-ptab]').forEach(b => b.onclick = () => { ptab = b.dataset.ptab; $$('[data-ptab]').forEach(x => x.setAttribute('aria-pressed', x === b)); ['items', 'addons', 'log'].forEach(t => { $('#pt-' + t).hidden = t !== ptab; }); });
+  $$('[data-ptab]').forEach(b => b.onclick = () => { ptab = b.dataset.ptab; $$('[data-ptab]').forEach(x => x.setAttribute('aria-pressed', x === b)); ['items', 'addons', 'supplies', 'log'].forEach(t => { $('#pt-' + t).hidden = t !== ptab; }); if (ptab === 'supplies') loadSupplies(); });
   // ---- inventory: how many were sold on the chosen day(s), next to the stock left
   let invSold = null, invKey = '';
   const invR = rangeBox($('#invRange'), () => loadInv(), 'today');
@@ -1676,12 +1737,13 @@
     $('#catRows').innerHTML = list.map((c, i) => `<li data-ck="${esc(c.key)}">${ep ? `<button type="button" class="cat-grip" data-grip aria-label="Drag to move ${esc(c.label)} (or use the arrow keys)" title="Drag to move">⠿</button>` : ''}<span class="cat-n">${i + 1}</span>
       ${ep ? `<input class="cell" data-cl value="${esc(c.label)}" maxlength="40" aria-label="Category name">` : `<b>${esc(c.label)}</b>`}
       ${ep ? `<select class="cell" data-ckind aria-label="Type">${[['drink', 'Drink'], ['food', 'Food'], ['plain', 'Other']].map(([k, v]) => `<option value="${k}" ${c.kind === k ? 'selected' : ''}>${v}</option>`).join('')}</select>` : `<span class="hint">${c.kind}</span>`}
+      ${c.kind === 'drink' ? (ep ? `<label class="cat-oz"><input class="cell num sm" data-coz type="number" min="4" max="40" step="1" value="${c.oz ?? ''}" placeholder="—" aria-label="Size in oz"> oz</label><select class="cell sm" data-cserve aria-label="Dine-in serving"><option value="glass" ${c.serve === 'glass' ? 'selected' : ''}>🥛 Glass</option><option value="cup" ${c.serve === 'cup' ? 'selected' : ''}>🥤 Cup</option></select>` : `<span class="hint">${c.oz ? c.oz + ' oz' : ''} · ${c.serve === 'glass' ? 'glass' : 'cup'}</span>`) : '<span></span><span></span>'}
       <span class="hint cat-count">${c.products} product${c.products === 1 ? '' : 's'}</span>
       ${ep ? `<span class="cat-btns"><button type="button" class="linkbtn bad" data-cdel ${c.products ? 'disabled title="Move or delete its products first"' : ''}>Delete</button></span>` : ''}</li>`).join('');
     if (fg && fa?.matches?.('[data-grip]')) $('#catRows').querySelector(`[data-ck="${CSS.escape(fg)}"] [data-grip]`)?.focus();
   }
   const saveCats = async (list, msg) => { try { catList = (await api('/api/staff/categories', { method: 'PUT', body: { list } })).list; renderCats(); toast(msg); loadCatalog(); } catch (err) { fail(err); loadCats(); } };
-  const curList = () => catList.map(c => ({ key: c.key, label: c.label, kind: c.kind }));
+  const curList = () => catList.map(c => ({ key: c.key, label: c.label, kind: c.kind, oz: c.oz ?? null, serve: c.serve }));
   $('#catRows').addEventListener('click', e => {
     const li = e.target.closest('[data-ck]'); if (!li) return; const i = catList.findIndex(c => c.key === li.dataset.ck);
     const mv = e.target.closest('[data-cmv]');
@@ -1740,6 +1802,8 @@
     const li = e.target.closest('[data-ck]'); if (!li) return; const l = curList(), c = l.find(x => x.key === li.dataset.ck);
     if (e.target.matches('[data-cl]')) { const v = e.target.value.trim(); if (!v || v === c.label) { e.target.value = c.label; return; } c.label = v; saveCats(l, `Renamed to ${v}`); }
     if (e.target.matches('[data-ckind]')) { c.kind = e.target.value; saveCats(l, `${c.label}: type changed`); }
+    if (e.target.matches('[data-coz]')) { c.oz = e.target.value === '' ? null : +e.target.value; saveCats(l, `${c.label}: ${c.oz ? c.oz + ' oz' : 'no size'}`); }
+    if (e.target.matches('[data-cserve]')) { c.serve = e.target.value; saveCats(l, `${c.label}: dine-in in ${c.serve === 'glass' ? 'glassware' : 'a cup'}`); }
   });
   $('#catAddForm').addEventListener('submit', async e => {
     e.preventDefault();
@@ -1927,6 +1991,22 @@
   let fin = null;
   $('#finMonth').value = thisMonth();
   const shiftMonth = (m, n) => { const [y, mo] = m.split('-').map(Number); const d = new Date(y, mo - 1 + n, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
+  // ---- expenses & inventory report (Finance)
+  const exrR = rangeBox($('#exrRange'), () => loadExr(), 'month');
+  let exrSeq = 0;
+  async function loadExr() {
+    if (!me || !can('finance')) return;
+    const q = exrR.qs(), n = ++exrSeq;
+    $('#exrXlsx').href = `/api/staff/reports?kind=expenses&${q}&format=xlsx`; $('#exrPdf').href = `/api/staff/reports?kind=expenses&${q}&format=pdf&inline=1`;
+    try {
+      const E = await api(`/api/staff/reports?kind=expenses&${q}`); if (n !== exrSeq) return;
+      const T = E.totals, max = Math.max(...E.byCategory.map(c => c.totalCents)) || 1;
+      $('#exrView').innerHTML = `<div class="stats tiles">${[[money(T.allCents), 'Total spent'], [money(T.businessCents), 'Business'], [money(T.personalCents), 'Personal'], [money(T.cashOutCents), 'Cash out'], [money(T.purchasesCents), 'Stock purchases'], [T.entries, 'Entries']]
+        .map(([v, k]) => `<div class="stat"><b>${v}</b><span>${k}</span></div>`).join('')}</div>
+        <div class="exr-cats">${E.byCategory.map(c => `<div class="hbar"><div class="hbar-top"><b>${esc(c.label)}${c.group === 'personal' ? ' <small class="hint">(not a business cost)</small>' : ''}</b><span>${money(c.totalCents)}${c.cashOutCents ? ` <small class="hint">(${money(c.cashOutCents)} cash out)</small>` : ''}</span></div><div class="hbar-track"><div class="hbar-fill ${c.group === 'personal' ? 'personal' : ''}" style="width:${(c.totalCents / max) * 100}%"></div></div></div>`).join('') || '<p class="hint">Nothing spent on these dates.</p>'}</div>
+        <p class="hint">${E.supplyMoves.length} supply and ${E.productMoves.length} product stock changes on these dates (in the download).</p>`;
+    } catch (err) { $('#exrView').innerHTML = `<p class="note err">${esc(err.message)}</p>`; }
+  }
   $('#finPrev').onclick = () => { $('#finMonth').value = shiftMonth($('#finMonth').value, -1); loadFinance(); };
   $('#finNext').onclick = () => { $('#finMonth').value = shiftMonth($('#finMonth').value, 1); loadFinance(); };
   $('#finMonth').addEventListener('change', loadFinance);
@@ -1947,6 +2027,7 @@
       ${line('Net profit', money(S.netProfitCents), 'big ' + (S.netProfitCents < 0 ? 'neg' : 'pos'))}
       <h4>Purchases <small>(money spent on stock, already counted through cost of goods)</small></h4>${pur.map(c => line(c.label + (c.drawerCents ? ` <small>(incl. ${money(c.drawerCents)} from drawer)</small>` : ''), money(c.totalCents), c.totalCents ? '' : 'mut')).join('')}${line('Total purchases', money(S.purchasesCents), 'tot')}
       <h4>Cash view</h4>${line('Net sales − all money spent (purchases + operating)', money(S.cashProfitCents), 'tot ' + (S.cashProfitCents < 0 ? 'neg' : ''))}
+      ${S.personalCents ? line('Personal expenses <small>(owner; not a business cost, not in profit)</small>', money(S.personalCents), 'mut') : ''}
       ${line(`vs ${new Date(L.previous.month + '-01T00:00:00').toLocaleDateString([], { month: 'long' })}`, `Net sales ${pct(L.changes.netSales)} · Net profit ${pct(L.changes.netProfit)}`, 'mut')}`;
   }
   function renderFinance() {
@@ -2509,7 +2590,7 @@
     'pos.discount': 'Gave a discount', 'cash.in': 'Cash in', 'cash.out': 'Cash out', 'shift.open': 'Opened shift', 'shift.close': 'Closed shift',
     'expense.add': 'Added expense', 'expense.delete': 'Deleted expense', stock: 'Changed stock',
     'settings.ordering': 'Online ordering / payments', 'settings.qr': 'GCash QR', 'settings.delivery': 'Delivery settings', 'settings.hours': 'Opening hours', 'settings.promos': 'Happy hour & promos', 'settings.summary': 'Summary email',
-    'report.export': 'Downloaded a report', 'settings.loyalty': 'Stamp card settings', 'settings.upsell': 'Cart suggestions', 'loyalty.adjust': 'Changed stamps by hand', 'loyalty.attach': 'Added a stamp to an order', 'attendance.settings': 'Attendance rules', 'attendance.schedule': 'Employee schedule', 'attendance.edit': 'Fixed attendance', 'attendance.delete': 'Deleted attendance', 'dtr.export': 'Downloaded DTR', 'schedule.add': 'Added a schedule', 'schedule.edit': 'Edited a schedule', 'schedule.delete': 'Deleted a schedule', 'schedule.default': 'Changed the default schedule', 'schedule.assign': 'Assigned a schedule', 'schedule.day': 'Changed one day\'s schedule', 'payroll.rate': 'Changed a salary rate', 'payroll.edit': 'Edited payroll', 'payroll.finalize': 'Finalized payroll', 'payroll.reopen': 'Reopened payroll', 'payroll.export': 'Downloaded payroll', 'settings.newsletter': 'Newsletter settings', 'news.export': 'Exported the newsletter list', 'news.remove': 'Removed a newsletter subscriber',
+    'report.export': 'Downloaded a report', 'salesreport.open': 'Started a shift sales report', 'salesreport.submit': 'Submitted a shift sales report', 'salesreport.review': 'Reviewed a shift sales report', 'salesreport.reopen': 'Reopened a shift sales report', 'supply.add': 'Added a supply', 'supply.edit': 'Changed a supply', 'supply.move': 'Supply stock', 'settings.loyalty': 'Stamp card settings', 'settings.upsell': 'Cart suggestions', 'loyalty.adjust': 'Changed stamps by hand', 'loyalty.attach': 'Added a stamp to an order', 'attendance.settings': 'Attendance rules', 'attendance.schedule': 'Employee schedule', 'attendance.edit': 'Fixed attendance', 'attendance.delete': 'Deleted attendance', 'dtr.export': 'Downloaded DTR', 'schedule.add': 'Added a schedule', 'schedule.edit': 'Edited a schedule', 'schedule.delete': 'Deleted a schedule', 'schedule.default': 'Changed the default schedule', 'schedule.assign': 'Assigned a schedule', 'schedule.day': 'Changed one day\'s schedule', 'payroll.rate': 'Changed a salary rate', 'payroll.edit': 'Edited payroll', 'payroll.finalize': 'Finalized payroll', 'payroll.reopen': 'Reopened payroll', 'payroll.export': 'Downloaded payroll', 'settings.newsletter': 'Newsletter settings', 'news.export': 'Exported the newsletter list', 'news.remove': 'Removed a newsletter subscriber',
     'deal.add': 'Created Buy 1 Take 1 deal', 'deal.edit': 'Changed Buy 1 Take 1 deal', 'deal.delete': 'Deleted Buy 1 Take 1 deal',
     'code.add': 'Created promo code', 'code.edit': 'Changed promo code', 'code.delete': 'Deleted promo code',
     'user.add': 'Added staff', 'user.edit': 'Edited staff', 'user.delete': 'Deleted staff', 'user.password': 'Changed own password', login: 'Signed in', 'login.failed': 'Failed sign-in',

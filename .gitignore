@@ -4,3 +4,7 @@ node_modules
 # Real secrets never go to GitHub (only the template does)
 .env*
 !.env.example
+
+# Mac / editor files
+.DS_Store
+.vscode/

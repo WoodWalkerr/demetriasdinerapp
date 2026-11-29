@@ -160,7 +160,7 @@
     if (o.staffName) doc.line(`Cashier: ${o.staffName}`);
     doc.align('left').rule('=');
     for (const i of o.items || []) {
-      doc.bold(true).lr(`${i.qty} x ${i.name}`, peso(i.unitCents * i.qty)).bold(false);
+      doc.bold(true).lr(`${i.qty} x ${i.name}${i.oz ? ` ${i.oz}oz` : ''}`, peso(i.unitCents * i.qty)).bold(false);
       if (i.opts) doc.lr(i.opts, '', 2);
       for (const a of i.addons || []) doc.lr(`+ ${a.name}`, a.cents ? peso(a.cents * i.qty) : '', 2);
       if (i.note) doc.lr(`Note: ${i.note}`, '', 2);
@@ -192,6 +192,7 @@
     doc.line(o.paymentStatus === 'paid' ? 'PAID' : `NOT PAID - ${PAY[o.paymentMethod] || ''}`).align('left').rule('=');
     for (const i of o.items || []) {
       doc.bold(true).size(1, 2).line(`${i.qty} x ${i.name}`).size(1).bold(false);
+      if (i.oz) doc.bold(i.serve === 'glass').line(`   ${i.oz} oz - ${i.serve === 'glass' ? 'GLASS' : 'CUP'}`).bold(false);
       if (i.opts) doc.line(`   ${i.opts}`);
       for (const a of i.addons || []) doc.line(`   + ${a.name}`);
       if (i.note) doc.bold(true).line(`   >> ${i.note}`).bold(false);
