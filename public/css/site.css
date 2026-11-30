@@ -1659,3 +1659,38 @@ body.sees-cost .field.cost-col{display:grid}
 }
 
 .ud-sr{display:flex;align-items:center;gap:8px;font-weight:500}
+
+/* cups per location */
+.cups-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin:10px 0}
+.cups-how{margin:4px 0 12px;font-size:14px}
+.cups-how summary{cursor:pointer;color:var(--muted);font-weight:600}
+.cups-how ul{margin:8px 0 0;padding-left:20px;display:grid;gap:4px}
+.cl-card{border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:12px;background:var(--card)}
+.cl-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px;margin-bottom:8px}
+.cl-head h4{margin:0;font-size:17px}
+.cl-end{background:color-mix(in srgb,var(--matcha) 7%,transparent)}
+.cl-quiet{margin:8px 0 0}
+.cl-reps{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-top:10px;font-size:14px}
+.cl-rep{display:inline-block;margin-right:10px}
+.cl-days{margin-top:10px}
+.cl-days summary,.ls-days summary{cursor:pointer;font-weight:600}
+.muted{color:var(--muted)}
+.ok-t{color:var(--matcha)}
+/* sales by location */
+.loc-sales{margin-top:16px}
+.ls-total{margin:10px 0}
+.ls-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.ls-card{border:1px solid var(--line);border-radius:16px;padding:14px;background:var(--card);min-width:0}
+.ls-h{display:flex;align-items:center;gap:8px}
+.ls-h .hint{margin-left:auto}
+.ls-v{font:400 26px/1.2 var(--display);margin:6px 0}
+.ls-bar{height:6px;border-radius:99px;background:var(--surface);overflow:hidden;margin-bottom:10px}
+.ls-bar i{display:block;height:100%;background:var(--matcha);border-radius:99px}
+.ls-card dl{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;margin:0;font-size:14px}
+.ls-card dt{color:var(--muted)}
+.ls-card dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.ls-top{margin:10px 0 0;font-size:14px}
+.ls-days{margin-top:12px}
+.ls-days td.num{position:relative}
+.ls-mini{display:block;height:3px;margin-top:3px;margin-left:auto;background:color-mix(in srgb,var(--matcha) 55%,transparent);border-radius:99px}
+.cl-empty{padding:10px 14px}.cl-empty .cl-head{margin:0}

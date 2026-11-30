@@ -290,9 +290,17 @@
       </div>
       <div id="pt-supplies" hidden>
         <div class="box cups-box">
-          <div class="view-head" style="margin:0"><div><h3>🥤 Cups</h3><p class="hint">Glassware, 16, 18 and 22 oz: sold on orders (the cashier picks the cup), used on shift reports, received, moved between locations. Glassware is reusable, so it's counted but not taken from stock.</p></div></div>
+          <div class="view-head" style="margin:0"><div><h3>🥤 Cups per location</h3>
+            <p class="hint">Start of the day → what came in and went out → end of the day, for each location. <b>Each day's end is the next day's start.</b> Shift reports, POS and online orders and stock moves all count here automatically.</p></div></div>
           <div class="rng" id="cupRange"><div class="chips rng-q" role="group" aria-label="Quick dates"><button type="button" data-rq="today" aria-pressed="false">Today</button><button type="button" data-rq="yesterday" aria-pressed="false">Yesterday</button><button type="button" data-rq="week" aria-pressed="false">This week</button><button type="button" data-rq="month" aria-pressed="false">This month</button></div><div class="rng-d"><label>From<input type="date" data-rf="from"></label><label>To<input type="date" data-rf="to"></label></div></div>
-          <div class="row-btns cups-dl"><a class="btn sm" id="cupXlsx" href="#">⬇ Excel</a><a class="btn ghost sm" id="cupPdf" href="#" target="_blank" rel="noopener">⬇ PDF</a></div>
+          <div class="cups-bar"><div class="chips" id="cupLocs" role="group" aria-label="Location"></div><div class="cups-dl"><a class="btn sm" id="cupXlsx" href="#">⬇ Excel</a><a class="btn ghost sm" id="cupPdf" href="#" target="_blank" rel="noopener">⬇ PDF</a></div></div>
+          <details class="cups-how"><summary>How to read this</summary>
+            <ul><li><b>Start</b>: cups there when the day began (4 AM), the same as the day before's <b>End</b>.</li>
+              <li><b>+ Received</b>: deliveries. <b>+ Moved in / − Moved out</b>: cups moved between locations.</li>
+              <li><b>− Sold</b>: cups on POS and online orders (a cancelled order gives them back). <b>− Shift report</b>: cups used, from the employee's start and end counts.</li>
+              <li><b>± Count fix</b>: when someone counts ("= Count", or a shift report's start count) and it doesn't match. <span class="bad">−</span> means cups are missing, + means extra.</li>
+              <li><b>End</b> = Start + Received + Moved in − Moved out − Sold − Shift report ± Count fix. For today it's what's there <b>right now</b>.</li>
+              <li>🥛 Glassware is reusable: "served" is how many times it was used; it doesn't go down.</li></ul></details>
           <div id="cupView"></div>
         </div>
         <p class="hint">Cups, lids, straws, milk, ice… counted <b>per location</b>. Employees update them with their shift sales report (start count, received, left at the end); here you record deliveries, counts and add new items.</p>
@@ -349,6 +357,12 @@
         <div class="box"><h3>By staff</h3><div class="hbars" id="byStaff"></div><h3 style="margin-top:22px">Top add-ons</h3><div class="hbars" id="topAddons"></div></div>
         <div class="box"><h3>Best sellers</h3><div class="hbars" id="topItems"></div></div>
       </div>
+      <div class="box loc-sales" id="locSalesBox">
+        <div class="view-head" style="margin:0"><div><h3>📍 Sales by location</h3><p class="hint">Each location's sales: POS and online orders plus the shift sales reports employees submit (a report counts once it's submitted).</p></div></div>
+        <div class="rng" id="lsRange"><div class="chips rng-q" role="group" aria-label="Quick dates"><button type="button" data-rq="today" aria-pressed="false">Today</button><button type="button" data-rq="yesterday" aria-pressed="false">Yesterday</button><button type="button" data-rq="week" aria-pressed="false">This week</button><button type="button" data-rq="month" aria-pressed="false">This month</button><button type="button" data-rq="lastmonth" aria-pressed="false">Last month</button></div><div class="rng-d"><label>From<input type="date" data-rf="from"></label><label>To<input type="date" data-rf="to"></label></div></div>
+        <div class="row-btns cups-dl"><a class="btn sm" id="lsXlsx" href="#">⬇ Excel</a><a class="btn ghost sm" id="lsPdf" href="#" target="_blank" rel="noopener">⬇ PDF</a></div>
+        <div id="lsView"></div>
+      </div>
       <div class="box rep-box" id="repBox">
         <div class="view-head" style="margin:0"><div><h3>📑 Reports &amp; downloads</h3><p class="hint">Any day, week, month or dates you choose (business days: 4 AM → 4 AM). Excel or PDF.</p></div></div>
         <div class="rng" id="repRange"><div class="chips rng-q" role="group" aria-label="Quick dates"><button type="button" data-rq="today" aria-pressed="false">Today</button><button type="button" data-rq="yesterday" aria-pressed="false">Yesterday</button><button type="button" data-rq="week" aria-pressed="false">This week</button><button type="button" data-rq="month" aria-pressed="false">This month</button><button type="button" data-rq="lastmonth" aria-pressed="false">Last month</button></div><div class="rng-d"><label>From<input type="date" data-rf="from"></label><label>To<input type="date" data-rf="to"></label></div></div>
@@ -357,7 +371,8 @@
           <div><b>Daily cash summary</b><small>Opening cash, cash / GCash / Maya, cash in / out, expected vs counted, over / short</small><span><a class="btn sm" data-rk="cash" data-fmt="xlsx" href="#">Excel</a><a class="btn ghost sm" data-rk="cash" data-fmt="pdf" href="#" target="_blank" rel="noopener">PDF</a></span></div>
           <div><b>Shifts</b><small>Every shift: who, when, sales, cash counted, over / short</small><span><a class="btn sm" data-rk="shifts" data-fmt="xlsx" href="#">Excel</a><a class="btn ghost sm" data-rk="shifts" data-fmt="pdf" href="#" target="_blank" rel="noopener">PDF</a></span></div>
           <div data-perm-box="finance"><b>Expenses &amp; inventory</b><small>Cash out, business and personal expenses by category, product and supply stock movement</small><span><a class="btn sm" data-rk="expenses" data-fmt="xlsx" href="#">Excel</a><a class="btn ghost sm" data-rk="expenses" data-fmt="pdf" href="#" target="_blank" rel="noopener">PDF</a></span></div>
-          <div><b>Cups</b><small>Glassware, 16 / 18 / 22 oz cups: sold, used, received, moved between locations, stock now</small><span><a class="btn sm" data-rk="cups" data-fmt="xlsx" href="#">Excel</a><a class="btn ghost sm" data-rk="cups" data-fmt="pdf" href="#" target="_blank" rel="noopener">PDF</a></span></div>
+          <div><b>Sales by location</b><small>Physical store, New Road, pop-up…: POS + online + shift reports, by day, top items</small><span><a class="btn sm" data-rk="locations" data-fmt="xlsx" href="#">Excel</a><a class="btn ghost sm" data-rk="locations" data-fmt="pdf" href="#" target="_blank" rel="noopener">PDF</a></span></div>
+          <div><b>Cups</b><small>Each location, each day: start → received, moved, sold, shift reports, count fixes → end</small><span><a class="btn sm" data-rk="cups" data-fmt="xlsx" href="#">Excel</a><a class="btn ghost sm" data-rk="cups" data-fmt="pdf" href="#" target="_blank" rel="noopener">PDF</a></span></div>
           <div><b>Inventory</b><small>Sold in these dates and stock left now</small><span><a class="btn sm" data-rk="inventory" data-fmt="xlsx" href="#">Excel</a><a class="btn ghost sm" data-rk="inventory" data-fmt="pdf" href="#" target="_blank" rel="noopener">PDF</a></span></div>
           <div><b>Raw data (CSV)</b><small>For your own spreadsheets</small><span class="rep-csv"><a class="linkbtn" data-ex="orders" href="#">All orders</a><a class="linkbtn" data-ex="items" href="#">Item sales</a><a class="linkbtn" data-ex="daily" href="#">Daily totals</a><a class="linkbtn" data-ex="cash" href="#">Cash in/out</a><a class="linkbtn" data-ex="stock" href="#">Stock log</a></span></div>
         </div>

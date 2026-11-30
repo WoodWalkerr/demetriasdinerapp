@@ -257,7 +257,7 @@
     if (link?.hidden) tab = $$('.tabs a').find(a => !a.hidden)?.dataset.tab || 'board'; // first tab this person may use
     TABS.forEach(t => { $('#view-' + t).hidden = t !== tab; });
     $$('.tabs a').forEach(a => a.dataset.tab === tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
-    ({ orders: loadHistory, shift: () => { loadShift(); loadCashSum(); loadSRS(); }, sales: () => { loadDashboard(); loadReport(); loadRep(); }, finance: () => { loadFinance(); loadExr(); }, products: renderProducts, users: loadUsers, settings: () => { renderSettings(); loadCodes(); loadDeals(); }, pos: renderPosMenu, activity: loadActivity, letters: () => loadLetters(), attendance: loadAttendance, schedules: () => loadSchedules(), payroll: () => { loadPayroll(pyPeriod); loadPyHist(); } }[tab] || (() => {}))();
+    ({ orders: loadHistory, shift: () => { loadShift(); loadCashSum(); loadSRS(); }, sales: () => { loadDashboard(); loadReport(); loadRep(); loadLocSales(); }, finance: () => { loadFinance(); loadExr(); }, products: renderProducts, users: loadUsers, settings: () => { renderSettings(); loadCodes(); loadDeals(); }, pos: renderPosMenu, activity: loadActivity, letters: () => loadLetters(), attendance: loadAttendance, schedules: () => loadSchedules(), payroll: () => { loadPayroll(pyPeriod); loadPyHist(); } }[tab] || (() => {}))();
   }
   window.addEventListener('hashchange', route);
 
@@ -1620,20 +1620,71 @@
   $('#srsReview').onclick = () => srsAct('review', 'Marked reviewed');
   $('#srsReopen').onclick = () => { if (confirm('Reopen this report so the employee can fix it? Its supply counts are taken back until they submit again.')) srsAct('reopen', 'Reopened'); };
 
-  // ---- cups report (Products → Supplies)
+  // ---- cups per location (Products → Supplies): start → in / out → end, each day's end = next day's start
   const cupR = rangeBox($('#cupRange'), () => loadCups(), 'today');
-  let cupSeq = 0;
+  let cupSeq = 0, cupData = null, cupLoc = 'all';
+  const CUP_COLS = [['received', '+ Received'], ['movedIn', '+ Moved in'], ['movedOut', '− Moved out'], ['sold', '− Sold'], ['shiftUsed', '− Shift report'], ['removed', '− Removed'], ['countFix', '± Count fix']];
+  const cupIcon = (r) => (r.reusable ? '🥛' : '🥤');
+  const cupNum = (k, v) => k === 'countFix' ? (v ? `<b class="${v < 0 ? 'bad' : 'ok-t'}" title="${v < 0 ? 'missing' : 'extra'} at a count">${v > 0 ? '+' : ''}${v}</b>` : '<span class="muted">·</span>') : (v ? String(v) : '<span class="muted">·</span>');
   async function loadCups() {
     if (!me) return;
     const q = cupR.qs(), n = ++cupSeq;
     $('#cupXlsx').href = `/api/staff/reports?kind=cups&${q}&format=xlsx`; $('#cupPdf').href = `/api/staff/reports?kind=cups&${q}&format=pdf&inline=1`;
+    try { const C = await api(`/api/staff/reports?kind=cups&${q}`); if (n !== cupSeq) return; cupData = C; renderCups(); }
+    catch (err) { $('#cupView').innerHTML = `<p class="note err">${esc(err.message)}</p>`; }
+  }
+  function renderCups() {
+    const C = cupData, LG = C.ledger.locations, oneDay = cupR.get().from === cupR.get().to;
+    if (!LG.some(l => l.key === cupLoc)) cupLoc = 'all';
+    $('#cupLocs').innerHTML = (LG.length > 1 ? [['all', 'All locations']] : []).concat(LG.map(l => [l.key, l.name])).map(([k, v]) => `<button type="button" data-cl="${esc(k)}" aria-pressed="${k === cupLoc || LG.length === 1}">${esc(v)}</button>`).join('');
+    const endLabel = C.ledger.endIsNow ? 'End (now)' : 'End';
+    $('#cupView').innerHTML = LG.filter(l => cupLoc === 'all' || l.key === cupLoc).map(l => {
+      const used = CUP_COLS.filter(([k]) => l.summary.some(r => r[k] || (k === 'sold' && r.served)));   // only the columns with something in them
+      const rows = l.summary.map(r => { const low = C.ledger.endIsNow && !r.reusable && C.lowAt?.[r.cupId] != null && r.end <= C.lowAt[r.cupId];
+        return `<tr><td><b>${cupIcon(r)} ${esc(r.cup)}</b></td><td class="num">${r.start}</td>${used.map(([k]) => `<td class="num">${k === 'sold' && r.reusable ? (r.served ? `<small class="muted">${r.served} served</small>` : '<span class="muted">·</span>') : cupNum(k, r[k])}</td>`).join('')}<td class="num cl-end"><b class="${low ? 'bad' : ''}">${r.end}</b>${low ? ' <small class="bad">low</small>' : ''}</td></tr>`; }).join('');
+      const counts = (d) => d.reports.map(p => `<span class="cl-rep">🧾 ${esc(p.staff)}${p.status === 'open' ? ' <small class="muted">(still open)</small>' : ''}: ${Object.entries(p.counts).map(([k, v]) => `${k === 'glass' ? 'glass' : k.replace('cup-', '') + ' oz'} ${v.start ?? '?'} → ${v.end ?? '…'}`).join(' · ') || 'no cup counts'}</span>`).join('');
+      const daysWithReports = l.days.filter(d => d.reports.length);
+      if (!used.length && !daysWithReports.length && l.summary.every(r => !r.start && !r.end)) return `<section class="cl-card cl-empty"><div class="cl-head"><h4>📍 ${esc(l.name)}</h4><small class="hint">No cups here yet. Move some in or count them in Supplies below.</small></div></section>`;
+      return `<section class="cl-card"><div class="cl-head"><h4>📍 ${esc(l.name)}${l.removed ? ' <small class="muted">(removed)</small>' : ''}</h4><small class="hint">${oneDay ? '' : 'Whole period · '}Start ${esc(aDate(cupR.get().from))} → ${C.ledger.endIsNow ? 'now' : esc(aDate(cupR.get().to))}</small></div>
+        <div class="table-wrap"><table class="otable cups-table"><thead><tr><th>Cup</th><th class="num">Start</th>${used.map(([, h]) => `<th class="num">${h}</th>`).join('')}<th class="num">${endLabel}</th></tr></thead><tbody>${rows}</tbody></table></div>
+        ${!used.length ? '<p class="hint cl-quiet">No cups came in or went out here in these dates.</p>' : ''}
+        ${oneDay ? (daysWithReports.length ? `<div class="cl-reps"><small class="hint">Counted on shift reports (start → end):</small>${daysWithReports.map(counts).join('')}</div>` : '')
+          : `<details class="cl-days"><summary>Day by day (start → end)</summary><div class="table-wrap"><table class="otable cups-table"><thead><tr><th>Day</th>${l.summary.map(r => `<th class="num">${cupIcon(r)} ${esc(r.cup.replace(/^Cups /, ''))}</th>`).join('')}<th>Counted on shift reports</th></tr></thead>
+            <tbody>${l.days.map(d => `<tr><td>${esc(aDate(d.date))}</td>${d.cups.map(r => { const ch = r.end - r.start; return `<td class="num ${r.start === r.end && !r.served && !r.countFix ? 'muted' : ''}">${r.start} → <b>${r.end}</b>${r.countFix ? ` <small class="${r.countFix < 0 ? 'bad' : 'ok-t'}" title="count fix">${r.countFix > 0 ? '+' : ''}${r.countFix}</small>` : ''}${r.reusable && r.served ? ` <small class="muted">${r.served} served</small>` : ''}</td>`; }).join('')}<td>${counts(d) || '<span class="muted">—</span>'}</td></tr>`).join('')}</tbody></table></div></details>`}
+      </section>`; }).join('') || '<p class="empty">No locations to show.</p>';
+  }
+  $('#cupLocs').addEventListener('click', e => { const b = e.target.closest('[data-cl]'); if (!b) return; cupLoc = b.dataset.cl; renderCups(); });
+
+  // ---- sales by location (Dashboard)
+  const lsR = rangeBox($('#lsRange'), () => loadLocSales(), 'month');
+  let lsSeq = 0;
+  async function loadLocSales() {
+    if (!me || !can('sales')) return;
+    const q = lsR.qs(), n = ++lsSeq;
+    $('#lsXlsx').href = `/api/staff/reports?kind=locations&${q}&format=xlsx`; $('#lsPdf').href = `/api/staff/reports?kind=locations&${q}&format=pdf&inline=1`;
     try {
-      const C = await api(`/api/staff/reports?kind=cups&${q}`); if (n !== cupSeq) return;
-      const L = C.locations;
-      $('#cupView').innerHTML = `<div class="table-wrap"><table class="otable cups-table"><thead><tr><th>Cup</th><th class="num">Sold / served</th><th class="num">Shift reports</th><th class="num">Received</th><th class="num">Moved in</th><th class="num">Moved out</th>${L.map(l => `<th class="num">Now · ${esc(l)}</th>`).join('')}</tr></thead>
-        <tbody>${C.totals.map(t => { const st = C.stock.find(x => x.cupId === t.cupId); return `<tr><td><b>${t.cupId === 'glass' ? '🥛' : '🥤'} ${esc(t.cup)}</b>${st?.reusable ? ' <small class="hint">reusable</small>' : ''}</td><td class="num"><b>${t.sold}</b></td><td class="num">${t.shift}</td><td class="num">${t.received}</td><td class="num">${t.movedIn}</td><td class="num">${t.movedOut}</td>
-          ${L.map(l => { const v = st?.byLocation[l] ?? 0, low = st?.lowAt != null && v <= st.lowAt && !st.reusable; return `<td class="num"><b class="${low ? 'bad' : ''}">${v}</b>${low ? ' <small class="bad">low</small>' : ''}</td>`; }).join('')}</tr>`; }).join('')}</tbody></table></div>`;
-    } catch (err) { $('#cupView').innerHTML = `<p class="note err">${esc(err.message)}</p>`; }
+      const S = await api(`/api/staff/reports?kind=locations&${q}`); if (n !== lsSeq) return;
+      const L = S.locations, max = Math.max(1, ...S.days.flatMap(d => Object.values(d.byLocation)));
+      const M = { cash: 'Cash', gcash: 'GCash', paymaya: 'Maya', qrph: 'QR Ph', card: 'Card' };
+      $('#lsView').innerHTML = !L.length ? '<p class="empty">No locations to show.</p>' : `
+        <p class="ls-total">Total <b>${money(S.totalCents)}</b> · ${S.items} items · ${esc(lsR.label())}</p>
+        <div class="ls-cards">${L.map(x => `<article class="ls-card">
+          <div class="ls-h"><b>📍 ${esc(x.name)}</b>${x.restricted ? ' <small class="loc-chip">admin-only</small>' : ''}<span class="hint">${x.sharePct}%</span></div>
+          <div class="ls-v">${money(x.totalCents)}</div>
+          <div class="ls-bar" aria-hidden="true"><i style="width:${x.sharePct}%"></i></div>
+          <dl>
+            <dt>POS + online</dt><dd>${money(x.pos.salesCents)} <small class="muted">${x.pos.orders} order${x.pos.orders === 1 ? '' : 's'}${x.pos.online ? ` · ${x.pos.online} online` : ''}</small></dd>
+            <dt>Shift reports</dt><dd>${money(x.reports.salesCents)} <small class="muted">${x.reports.count} report${x.reports.count === 1 ? '' : 's'}${x.reports.open ? ` · ${x.reports.open} still open` : ''}</small></dd>
+            ${x.reports.count ? `<dt>Reports over / short</dt><dd class="${x.reports.overShortCents < 0 ? 'bad' : ''}">${x.reports.overShortCents > 0 ? '+' : ''}${money(x.reports.overShortCents)}</dd>` : ''}
+            <dt>Items sold</dt><dd>${x.items}</dd>
+            ${Object.keys(x.pos.byMethod).length ? `<dt>POS payments</dt><dd><small>${Object.entries(x.pos.byMethod).map(([k, v]) => `${esc(M[k] || k)} ${money(v)}`).join(' · ')}</small></dd>` : ''}
+            ${x.reports.staff.length ? `<dt>Reports by</dt><dd><small>${x.reports.staff.map(esc).join(', ')}</small></dd>` : ''}
+          </dl>
+          ${x.top.length ? `<p class="ls-top"><small class="hint">Top:</small> ${x.top.slice(0, 3).map(t => `${esc(t.name)} <small class="muted">×${t.qty}</small>`).join(', ')}</p>` : ''}
+        </article>`).join('')}</div>
+        ${S.days.filter(d => Object.values(d.byLocation).some(Boolean)).length > 1 ? `<details class="ls-days"><summary>Day by day <small class="muted">(${S.days.filter(d => Object.values(d.byLocation).some(Boolean)).length} days with sales)</small></summary><div class="table-wrap"><table class="otable"><thead><tr><th>Day</th>${L.map(x => `<th class="num">${esc(x.name)}</th>`).join('')}<th class="num">Total</th></tr></thead>
+          <tbody>${S.days.filter(d => Object.values(d.byLocation).some(Boolean)).map(d => { const t = Object.values(d.byLocation).reduce((a, b) => a + b, 0); return `<tr><td>${esc(aDate(d.date))}</td>${L.map(x => { const v = d.byLocation[x.key] || 0; return `<td class="num">${v ? money(v) : '<span class="muted">·</span>'}<i class="ls-mini" style="width:${Math.round(v / max * 100)}%"></i></td>`; }).join('')}<td class="num"><b>${t ? money(t) : '·'}</b></td></tr>`; }).join('')}</tbody></table></div></details>` : ''}`;
+    } catch (err) { $('#lsView').innerHTML = `<p class="note err">${esc(err.message)}</p>`; }
   }
   // ---- supplies per location (Products → Supplies)
   let sup = null;
