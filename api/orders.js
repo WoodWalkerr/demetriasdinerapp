@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { route, body, HttpError, clean, BUILD } from '../lib/http.js';
 import { PICKUP_MINUTES, PAYMENT_METHODS } from '../lib/menu.js';
+import { autoCup, takeCups, forCustomer } from '../lib/cups.js';
 import { sql, batch, ensureSchema, getSettings, qrReady, qrPublic, deliveryReady, versionQuery } from '../lib/db.js';
 import { loadCatalog, priceLine, makeCode, takeStock, returnStock, deliveryQuote } from '../lib/pricing.js';
 import { openState, TZ } from '../lib/time.js';
@@ -72,7 +73,7 @@ async function customerView(o) {
   return {
     id: o.id, code: o.code, status: o.status, totalCents: o.total_cents, deliveryFeeCents: o.delivery_fee_cents || 0,
     orderType: o.order_type, delivery: o.delivery ? { address: o.delivery.address, km: o.delivery.km } : null,
-    pickupLabel: o.pickup_label, pickupAt: o.pickup_at, scheduledFor: o.scheduled_for || null, createdAt: o.created_at, items: o.items,
+    pickupLabel: o.pickup_label, pickupAt: o.pickup_at, scheduledFor: o.scheduled_for || null, createdAt: o.created_at, items: forCustomer(o.items),
     discountCents: o.discount_cents || 0, promoCode: o.promo_code || null, dealCents: o.deal_cents || 0, deals: o.deals || [],
     stampPhone: o.loyalty_phone ? maskPhone(o.loyalty_phone) : null, stampable: stampable((await getSettings()).loyalty, o),
     paymentMethod: o.payment_method, paymentStatus: o.payment_status, reference: o.reference,
@@ -117,7 +118,7 @@ async function createOrder(req, res) {
   }
 
   const catalog = await loadCatalog();
-  const items = b.items.map((l) => priceLine(l, catalog, { at: scheduled || now })).map((i) => (i.oz ? { ...i, serve: 'cup' } : i)); // online orders: always a cup
+  const items = b.items.map((l) => priceLine(l, catalog, { at: scheduled || now })).map((i) => (i.oz ? { ...i, serve: 'cup', cup: autoCup({ ...i, serve: 'cup' }) } : i)); // online orders: always a paper cup
   const subtotal = items.reduce((a, i) => a + i.unitCents * i.qty, 0);
 
   // Pickup or delivery
@@ -168,12 +169,13 @@ async function createOrder(req, res) {
   try {
     await sql`INSERT INTO orders (id, code, token, name, pickup_label, pickup_at, note, items, total_cents, subtotal_cents,
                 payment_method, payment_status, order_type, delivery, delivery_fee_cents, stock_applied, scheduled_for,
-                discount_type, discount_cents, promo_code, deal_cents, deals, loyalty_phone, loyalty_earn, loyalty_used, loyalty_cents)
+                discount_type, discount_cents, promo_code, deal_cents, deals, loyalty_phone, loyalty_earn, loyalty_used, loyalty_cents, location)
               VALUES (${order.id}, ${order.code}, ${order.token}, ${name}, ${pickupLabel}, ${pickupAt}, ${clean(b.note, 200)},
                 ${JSON.stringify(items)}::jsonb, ${total}, ${subtotal}, ${method}, ${payStatus},
                 ${isDelivery ? 'delivery' : 'pickup'}, ${delivery ? JSON.stringify(delivery) : null}::jsonb, ${fee}, ${took}, ${scheduled ? scheduled.toISOString() : null},
                 ${discountType}, ${discount}, ${promo?.code || null}, ${deal.offCents}, ${deal.applied.length ? JSON.stringify(deal.applied) : null}::jsonb,
-                ${loy.phone}, ${loy.earn}, ${loy.used}, ${loy.off})`;
+                ${loy.phone}, ${loy.earn}, ${loy.used}, ${loy.off}, 'store')`;
+    await takeCups({ id: order.id, items, location: 'store' }, `Order #${order.code}`);
   } catch (e) {
     if (took) await returnStock({ id: order.id, items, stock_applied: true }, `Failed order #${order.code}`);
     throw e;
@@ -202,7 +204,7 @@ async function createOrder(req, res) {
     qr: method === 'qrph' ? qrPublic(settings) : null,
     totalCents: total, deliveryFeeCents: fee, discountCents: discount, promoCode: promo?.code || null, dealCents: deal.offCents, deals: deal.applied,
     loyaltyCents: loy.off, loyaltyEarn: loy.adds ?? loy.earn, orderType: isDelivery ? 'delivery' : 'pickup',
-    pickupLabel, pickupAt, scheduledFor: scheduled ? scheduled.toISOString() : null, createdAt: new Date().toISOString(), items, messages: [],
+    pickupLabel, pickupAt, scheduledFor: scheduled ? scheduled.toISOString() : null, createdAt: new Date().toISOString(), items: forCustomer(items), messages: [],
   });
 }
 
@@ -224,6 +226,7 @@ async function sendReference(o, reference, wallet) {
     const items = o.items;
     const took = await takeStock(items, `Re-opened #${o.code}`);
     await sql`UPDATE orders SET stock_applied = ${took} WHERE id = ${o.id}`;
+    await takeCups(o, `Re-opened #${o.code}`);
   }
   const w = wallet === 'maya' ? 'maya' : wallet === 'gcash' ? 'gcash' : null;
   const [x] = await sql`UPDATE orders SET reference = ${ref}, qr_wallet = COALESCE(${w}, qr_wallet), payment_status = 'submitted',

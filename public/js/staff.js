@@ -149,7 +149,10 @@
     return `<span class="pay-badge">${o.source === 'pos' ? 'POS · ' : ''}${esc(parts)} <span class="pill ${o.paymentStatus}">${PAYST[o.paymentStatus] || o.paymentStatus}</span></span>`;
   };
   const promoTag = (i) => (i.promo ? `<small class="promo-t">${esc(i.promo.name)} −${money(i.promo.offCents)}${i.qty > 1 ? ' each' : ''}</small>` : '');
-  const itemLine = (i) => `${i.qty} × ${esc(i.name)}${i.oz ? `<small class="sz">${i.oz} oz${i.serve ? ` · ${i.serve === 'glass' ? 'Glass' : 'Cup'}` : ''}</small>` : ''}${i.opts ? `<small>${esc(i.opts)}</small>` : ''}${promoTag(i)}${(i.addons || []).length ? `<small class="adds">+ ${i.addons.map(a => esc(a.name)).join(', ')}</small>` : ''}${i.note ? `<small class="item-note">📝 ${esc(i.note)}</small>` : ''}`;
+  const CUPN = { glass: 'Glassware', 'cup-16': '16 oz cup', 'cup-18': '18 oz cup', 'cup-22': '22 oz cup', none: 'No cup' };
+  const cupTag = (i) => (i.oz ? `<small class="sz">${i.oz} oz${i.cup ? ` · ${i.cup === 'glass' ? '🥛' : '🥤'} ${CUPN[i.cup] || i.cup}` : i.serve ? ` · ${i.serve === 'glass' ? 'Glass' : 'Cup'}` : ''}</small>` : '');
+  const autoCupOf = (cat, type) => { const z = catalog?.sizes?.[cat]; if (!z?.oz) return null; return type === 'dine-in' && z.serve === 'glass' ? 'glass' : z.oz <= 16 ? 'cup-16' : z.oz <= 18 ? 'cup-18' : 'cup-22'; };
+  const itemLine = (i) => `${i.qty} × ${esc(i.name)}${cupTag(i)}${i.opts ? `<small>${esc(i.opts)}</small>` : ''}${promoTag(i)}${(i.addons || []).length ? `<small class="adds">+ ${i.addons.map(a => esc(a.name)).join(', ')}</small>` : ''}${i.note ? `<small class="item-note">📝 ${esc(i.note)}</small>` : ''}`;
   const itemsText = (o) => o.items.map(i => `${i.qty}× ${esc(i.name)}${(i.addons || []).length ? ' +' + i.addons.length : ''}`).join(', ');
 
   // ===================================================================== state
@@ -732,7 +735,7 @@
     try { catalog = await api('/api/staff/products'); CAT = catalog.categories || CAT; window.__catKinds = catalog.categoryKinds || {}; document.body.classList.toggle('sees-cost', !!catalog.seesCost); renderPosMenu(); if (!$('#view-products').hidden) { invKey = ''; renderProducts(); } } catch (e) { fail(e); }
   }
   async function loadSettings() {
-    try { settings = await api('/api/staff/settings'); if (!$('#view-settings').hidden) renderSettings(); } catch (e) { fail(e); }
+    try { settings = await api('/api/staff/settings'); renderPosLoc(); if (!$('#view-settings').hidden) renderSettings(); } catch (e) { fail(e); }
   }
 
   // ===================================================================== BOARD
@@ -1001,6 +1004,11 @@
       if ($('#rcptDlg').open) showReceipt(r.order);
     } catch (err) { msg.textContent = err.message; msg.classList.add('err'); btn.disabled = false; }
   });
+  document.addEventListener('change', async e => {
+    const sel = e.target.closest('#detail [data-cupline]'); if (!sel || !detailId) return;
+    try { await api('/api/staff/orders', { method: 'PATCH', body: { id: detailId, index: +sel.dataset.cupline, cup: sel.value } }); toast(`Cup changed: ${CUPN[sel.value]}`); await refreshBoard(); }
+    catch (err) { fail(err); await refreshBoard(); }
+  });
   function renderDetail() {
     const o = cache.get(detailId); if (!o) return;
     const qr = o.paymentMethod === 'qrph', online = o.source !== 'pos' && ['gcash', 'paymaya', 'card'].includes(o.paymentMethod), b = busy.has(o.id);
@@ -1024,7 +1032,7 @@
         ${o.paymentId ? `<dt>PayMongo ID</dt><dd class="mono">${esc(o.paymentId)}</dd>` : ''}
         ${o.refundId ? `<dt>Refund ID</dt><dd class="mono">${esc(o.refundId)}</dd>` : ''}
       </dl>
-      <div class="d-items">${o.items.map(i => `<div><b>${i.qty} × ${esc(i.name)}</b><span>${money(i.unitCents * i.qty)}</span>${i.oz ? `<small class="sz">${i.oz} oz${i.serve ? ` · ${i.serve === 'glass' ? 'Glass' : 'Cup'}` : ''}</small>` : ''}${i.opts ? `<small>${esc(i.opts)}</small>` : ''}${promoTag(i)}${(i.addons || []).map(a => `<small>+ ${esc(a.name)} (${money(a.cents)} each)</small>`).join('')}${i.note ? `<small class="item-note">📝 ${esc(i.note)}</small>` : ''}</div>`).join('')}</div>
+      <div class="d-items">${o.items.map((i, n) => `<div><b>${i.qty} × ${esc(i.name)}</b><span>${money(i.unitCents * i.qty)}</span>${i.oz ? `<small class="sz">${i.oz} oz</small>${o.status !== 'cancelled' ? `<label class="cup-pick">Cup <select data-cupline="${n}">${Object.entries(CUPN).map(([k, v]) => `<option value="${k}" ${(i.cup || 'none') === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>` : ''}` : ''}${i.opts ? `<small>${esc(i.opts)}</small>` : ''}${promoTag(i)}${(i.addons || []).map(a => `<small>+ ${esc(a.name)} (${money(a.cents)} each)</small>`).join('')}${i.note ? `<small class="item-note">📝 ${esc(i.note)}</small>` : ''}</div>`).join('')}</div>
       ${o.note ? `<div class="nt" style="background:var(--surface);padding:10px 12px;border-radius:10px">“${esc(o.note)}”</div>` : ''}
       ${o.deliveryFeeCents ? `<div class="r2"><span>Delivery fee</span><span>${money(o.deliveryFeeCents)}</span></div>` : ''}
       <div class="total">Total <span>${money(o.totalCents)}</span></div>
@@ -1261,6 +1269,18 @@
     if (ex) ex.qty++; else ticketLines.push({ key, id: p.id, qty: 1, opts, addons: [], upsell: true });
     toast(`${p.name} added${drink ? ' (75% sweet, regular ice: tap it to change)' : ''}`); renderTicket();
   });
+  // where this POS is (each device remembers it); cups come out of this location's stock
+  const posLocation = () => $('#posLoc').value || 'store';
+  function renderPosLoc() {
+    const all = settings?.locations || [], role = me?.user?.role, mine = me?.user?.locs || [];
+    const ok = all.filter(l => !l.restricted || role === 'admin' || mine.includes(l.key)); // New Road: admins + people they allow
+    const saved = ls.get('dd-pos-loc', 'store');
+    $('#posLoc').innerHTML = ok.map(l => `<option value="${esc(l.key)}">${esc(l.name)}</option>`).join('');
+    $('#posLoc').value = ok.some(l => l.key === saved) ? saved : (ok[0]?.key || 'store');
+  }
+  $('#posLoc').onchange = () => { ls.set('dd-pos-loc', $('#posLoc').value); toast(`This POS is at ${$('#posLoc').selectedOptions[0].textContent}`); };
+  $('#posType').addEventListener('change', () => renderTicket()); // dine-in ↔ takeout changes the automatic cup
+  $('#posLines').addEventListener('change', e => { const s2 = e.target.closest('[data-tcup]'); if (!s2) return; ticketLines[+s2.dataset.tcup].cup = s2.value || undefined; ls.set('dd-pos-ticket', ticketLines); });
   function renderTicket() {
     if (!me) return;
     ls.set('dd-pos-ticket', ticketLines);
@@ -1271,7 +1291,7 @@
       <div class="line"><b>${esc(P[l.id]?.name || l.id)}</b><span class="lp">${save ? `<s>${money(full)}</s> ${money(full - save)}` : money(full)}</span>
         <small>${esc(l.opts ? [l.opts.sweet + '% sweet', l.opts.ice].filter(Boolean).join(' · ') : '') || '—'}${dl ? `<br><b class="deal-t">🎉 ${esc(dl.title)}${save ? ` −${money(save)}` : ''}</b>` : ''}</small>
         <div class="stepper"><button type="button" data-tq="${i}" data-d="-1" aria-label="Fewer">−</button><span>${l.qty}</span><button type="button" data-tq="${i}" data-d="1" aria-label="More">+</button></div>
-        ${(l.addons || []).length ? `<span class="addons">+ ${l.addons.map(id => `${esc(A[id]?.name || id)} ${money(A[id]?.price || 0)}`).join(', ')}</span>` : ''}${l.note ? `<span class="item-note">📝 ${esc(l.note)}</span>` : ''}</div>`; }).join('')
+        ${(l.addons || []).length ? `<span class="addons">+ ${l.addons.map(id => `${esc(A[id]?.name || id)} ${money(A[id]?.price || 0)}`).join(', ')}</span>` : ''}${l.note ? `<span class="item-note">📝 ${esc(l.note)}</span>` : ''}${(() => { const a = autoCupOf(P[l.id]?.cat, $('#posType').value); return a ? `<label class="cup-pick">Cup <select data-tcup="${i}"><option value="">Auto (${CUPN[a]})</option>${Object.entries(CUPN).map(([k, v]) => `<option value="${k}" ${l.cup === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>` : ''; })()}</div>`; }).join('')
       : '<div class="empty">Tap items on the left to start a sale.</div>';
     const t = posTotals(), d = $('#posDisc').value;
     $('#posDiscIdF').hidden = !(d === 'senior' || d === 'pwd');
@@ -1338,7 +1358,8 @@
     posBusy = true; updateCharge();
     try {
       const o = await api('/api/staff/pos', { method: 'POST', body: {
-        items: ticketLines.map(l => ({ id: l.id, qty: l.qty, opts: l.opts, addons: l.addons, ...(l.upsell ? { upsell: true } : {}), ...(l.note ? { note: l.note } : {}) })),
+        items: ticketLines.map(l => ({ id: l.id, qty: l.qty, opts: l.opts, addons: l.addons, ...(l.upsell ? { upsell: true } : {}), ...(l.note ? { note: l.note } : {}), ...(l.cup ? { cup: l.cup } : {}) })),
+        location: posLocation(),
         note: $('#posOrderNote').value,
         loyaltyPhone: posStamp.card ? posStamp.card.phone : undefined, loyaltyRedeem: !!(posStamp.redeem && posStamp.card?.ready),
         name: $('#posName').value, orderType: $('#posType').value, payments: v.payments, tenderedCents: v.tenderedCents,
@@ -1354,7 +1375,7 @@
     $('#receipt').innerHTML = `
       <h3 id="rcptTitle">Demetria's Diner</h3>
       <p class="c">Come for the drinks, stay for the comfort<br>${fmtDT(o.paidAt || o.createdAt)} · #${esc(o.code)}<br>${esc(o.source === 'pos' ? o.pickupLabel : o.orderType)}${o.name && o.name !== 'Walk-in' ? ' · ' + esc(o.name) : ''}${o.staffName ? '<br>Cashier: ' + esc(o.staffName) : ''}</p><hr>
-      ${o.items.map(i => `<div class="r"><span>${i.qty} × ${esc(i.name)}${i.oz ? `<small class="sz">${i.oz} oz${i.serve ? ` · ${i.serve === 'glass' ? 'Glass' : 'Cup'}` : ''}</small>` : ''}${i.opts ? `<small>${esc(i.opts)}</small>` : ''}${promoTag(i)}${(i.addons || []).map(a => `<small>+ ${esc(a.name)} ${money(a.cents)}</small>`).join('')}${i.note ? `<small>📝 ${esc(i.note)}</small>` : ''}</span><span>${money(i.unitCents * i.qty)}</span></div>`).join('')}<hr>
+      ${o.items.map(i => `<div class="r"><span>${i.qty} × ${esc(i.name)}${cupTag(i)}${i.opts ? `<small>${esc(i.opts)}</small>` : ''}${promoTag(i)}${(i.addons || []).map(a => `<small>+ ${esc(a.name)} ${money(a.cents)}</small>`).join('')}${i.note ? `<small>📝 ${esc(i.note)}</small>` : ''}</span><span>${money(i.unitCents * i.qty)}</span></div>`).join('')}<hr>
       <div class="r"><span>Subtotal</span><span>${money(o.subtotalCents)}</span></div>
       ${o.discountCents ? `<div class="r"><span>${esc(o.discountType)}</span><span>−${money(o.discountCents)}</span></div>` : ''}
       ${o.deliveryFeeCents ? `<div class="r"><span>Delivery fee</span><span>${money(o.deliveryFeeCents)}</span></div>` : ''}
@@ -1569,6 +1590,21 @@
   $('#srsReview').onclick = () => srsAct('review', 'Marked reviewed');
   $('#srsReopen').onclick = () => { if (confirm('Reopen this report so the employee can fix it? Its supply counts are taken back until they submit again.')) srsAct('reopen', 'Reopened'); };
 
+  // ---- cups report (Products → Supplies)
+  const cupR = rangeBox($('#cupRange'), () => loadCups(), 'today');
+  let cupSeq = 0;
+  async function loadCups() {
+    if (!me) return;
+    const q = cupR.qs(), n = ++cupSeq;
+    $('#cupXlsx').href = `/api/staff/reports?kind=cups&${q}&format=xlsx`; $('#cupPdf').href = `/api/staff/reports?kind=cups&${q}&format=pdf&inline=1`;
+    try {
+      const C = await api(`/api/staff/reports?kind=cups&${q}`); if (n !== cupSeq) return;
+      const L = C.locations;
+      $('#cupView').innerHTML = `<div class="table-wrap"><table class="otable cups-table"><thead><tr><th>Cup</th><th class="num">Sold / served</th><th class="num">Shift reports</th><th class="num">Received</th><th class="num">Moved in</th><th class="num">Moved out</th>${L.map(l => `<th class="num">Now · ${esc(l)}</th>`).join('')}</tr></thead>
+        <tbody>${C.totals.map(t => { const st = C.stock.find(x => x.cupId === t.cupId); return `<tr><td><b>${t.cupId === 'glass' ? '🥛' : '🥤'} ${esc(t.cup)}</b>${st?.reusable ? ' <small class="hint">reusable</small>' : ''}</td><td class="num"><b>${t.sold}</b></td><td class="num">${t.shift}</td><td class="num">${t.received}</td><td class="num">${t.movedIn}</td><td class="num">${t.movedOut}</td>
+          ${L.map(l => { const v = st?.byLocation[l] ?? 0, low = st?.lowAt != null && v <= st.lowAt && !st.reusable; return `<td class="num"><b class="${low ? 'bad' : ''}">${v}</b>${low ? ' <small class="bad">low</small>' : ''}</td>`; }).join('')}</tr>`; }).join('')}</tbody></table></div>`;
+    } catch (err) { $('#cupView').innerHTML = `<p class="note err">${esc(err.message)}</p>`; }
+  }
   // ---- supplies per location (Products → Supplies)
   let sup = null;
   async function loadSupplies() { try { sup = await api('/api/staff/supplies'); renderSupplies(); } catch (err) { fail(err); } }
@@ -1580,11 +1616,15 @@
       <td class="num">${x.lowAt ?? '—'}</td><td>${can('inventory') ? `<button type="button" class="linkbtn" data-supon="${esc(x.id)}">${x.active ? 'Hide' : 'Show'}</button>` : ''}</td></tr>`).join('');
     $('#smItem').innerHTML = sup.supplies.filter(x => x.active).map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('');
     $('#smLoc').innerHTML = L.map(l => `<option value="${esc(l.key)}">${esc(l.name)}</option>`).join('');
+    $('#smTo').innerHTML = L.map(l => `<option value="${esc(l.key)}">to ${esc(l.name)}</option>`).join(''); if (L[1]) $('#smTo').value = L[1].key;
   }
   $('#supRows').addEventListener('click', async e => { const b = e.target.closest('[data-supon]'); if (!b) return; const x = sup.supplies.find(y => y.id === b.dataset.supon);
     try { sup = await api('/api/staff/supplies', { method: 'PUT', body: { id: x.id, supply: { active: !x.active } } }); renderSupplies(); } catch (err) { fail(err); } });
+  $('#smMode').onchange = () => { $('#smTo').hidden = $('#smMode').value !== 'transfer'; };
   $('#supMove').addEventListener('submit', async e => { e.preventDefault();
-    try { sup = await api('/api/staff/supplies', { method: 'POST', body: { move: { id: $('#smItem').value, location: $('#smLoc').value, mode: $('#smMode').value, qty: $('#smQty').value, reason: $('#smWhy').value } } }); $('#smQty').value = ''; $('#smWhy').value = ''; renderSupplies(); toast('Stock saved'); } catch (err) { fail(err); } });
+    const transfer = $('#smMode').value === 'transfer';
+    try { sup = await api('/api/staff/supplies', { method: 'POST', body: { move: { id: $('#smItem').value, location: $('#smLoc').value, mode: $('#smMode').value, ...(transfer ? { to: $('#smTo').value } : {}), qty: $('#smQty').value, reason: $('#smWhy').value } } });
+      $('#smQty').value = ''; $('#smWhy').value = ''; renderSupplies(); toast(transfer ? 'Moved: taken from one location, added to the other' : 'Stock saved'); loadCups(); } catch (err) { fail(err); } });
   $('#supAdd').addEventListener('submit', async e => { e.preventDefault();
     try { sup = await api('/api/staff/supplies', { method: 'POST', body: { supply: { name: $('#saName').value, unit: $('#saUnit').value, lowAt: $('#saLow').value } } }); $('#supAdd').reset(); renderSupplies(); toast('Supply added'); } catch (err) { fail(err); } });
 
@@ -1617,7 +1657,7 @@
 
   // ===================================================================== PRODUCTS
   let ptab = 'items';
-  $$('[data-ptab]').forEach(b => b.onclick = () => { ptab = b.dataset.ptab; $$('[data-ptab]').forEach(x => x.setAttribute('aria-pressed', x === b)); ['items', 'addons', 'supplies', 'log'].forEach(t => { $('#pt-' + t).hidden = t !== ptab; }); if (ptab === 'supplies') loadSupplies(); });
+  $$('[data-ptab]').forEach(b => b.onclick = () => { ptab = b.dataset.ptab; $$('[data-ptab]').forEach(x => x.setAttribute('aria-pressed', x === b)); ['items', 'addons', 'supplies', 'log'].forEach(t => { $('#pt-' + t).hidden = t !== ptab; }); if (ptab === 'supplies') { loadSupplies(); loadCups(); } });
   // ---- inventory: how many were sold on the chosen day(s), next to the stock left
   let invSold = null, invKey = '';
   const invR = rangeBox($('#invRange'), () => loadInv(), 'today');
@@ -2637,7 +2677,7 @@
   async function loadUsers() { try { usersData = await api('/api/staff/users'); renderUsers(); } catch (e) { fail(e); } }
   function renderUsers() {
     $('#userRows').innerHTML = usersData.users.map(u => `<tr><td><b>${esc(u.name)}</b>${u.id === me.user.id ? ' <small class="hint">(you)</small>' : ''}${u.mustChangePassword ? ' <small class="att-chip warn" title="Still using the temporary password you gave them">temporary password</small>' : ''}</td><td class="mono">${esc(u.username)}</td>
-      <td>${esc(usersData.roles[u.role]?.label || u.role)}</td><td class="perm-chips">${u.perms.map(p => `<span>${esc(p.replace('_', ' '))}</span>`).join('')}</td>
+      <td>${esc(usersData.roles[u.role]?.label || u.role)}</td><td class="perm-chips">${u.perms.map(p => `<span>${esc(p.replace('_', ' '))}</span>`).join('')}${(usersData.restrictedLocations || []).filter(l => u.role === 'admin' || (u.locs || []).includes(l.key)).map(l => `<span class="loc-chip">📍 ${esc(l.name)}</span>`).join('')}</td>
       <td>${u.active ? '<span class="pill paid">Active</span>' : '<span class="pill cancelled">Off</span>'}</td><td class="when">${u.lastLogin ? fmtDT(u.lastLogin) : 'never'}</td>
       <td><button class="linkbtn" type="button" data-edit-user="${esc(u.id)}">Edit</button></td></tr>`).join('');
   }
@@ -2652,6 +2692,10 @@
     $('#udPassL').textContent = u ? 'New password (leave empty to keep)' : 'Password';
     $('#udRole').value = u?.role || 'cashier'; $('#udActive').checked = u ? u.active : true;
     drawPerms($('#udRole').value, u ? u.perms : usersData.roles.cashier.perms);
+    // admin-only locations (New Road): only an admin can see and change who may use them
+    const RL = usersData.restrictedLocations || [];
+    $('#udLocs').hidden = !(me.user.role === 'admin' && RL.length);
+    $('#udLocList').innerHTML = RL.map(l => `<label><input type="checkbox" value="${esc(l.key)}" ${u && (u.role === 'admin' || (u.locs || []).includes(l.key)) ? 'checked' : ''} ${u?.role === 'admin' ? 'disabled' : ''}> ${esc(l.name)}${u?.role === 'admin' ? ' <small class="hint">(admins always)</small>' : ''}</label>`).join('');
     $('#udDelete').hidden = !u || u.id === me.user.id; $('#udDelete').textContent = 'Delete account'; delete $('#udDelete').dataset.armed;
     $('#udNote').textContent = ''; $('#userDlg').showModal();
   }
@@ -2663,6 +2707,7 @@
     e.preventDefault();
     const body = { name: $('#udName').value, username: $('#udUser').value, role: $('#udRole').value, active: $('#udActive').checked, perms: $$('#udPerms input:checked').map(i => i.value) };
     if ($('#udPass').value) body.password = $('#udPass').value;
+    if (!$('#udLocs').hidden) body.locs = [...document.querySelectorAll('#udLocList input:checked:not(:disabled)')].map(i => i.value);
     try {
       if (editUser) await api('/api/staff/users', { method: 'PUT', body: { id: editUser.id, ...body } });
       else { if (!body.password) throw new Error('Set a password for the new account.'); await api('/api/staff/users', { method: 'POST', body }); }

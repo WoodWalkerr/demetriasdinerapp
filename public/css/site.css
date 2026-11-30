@@ -1599,3 +1599,18 @@ body.sees-cost .field.cost-col{display:grid}
 .sr-grp>summary b{flex:1}
 .sr-grp-n{min-width:24px;padding:2px 8px;border-radius:10px;background:var(--matcha);color:#fff;font-weight:700;font-size:12.5px;text-align:center}
 .sr-grp-n:empty{display:none}
+
+.ud-locs{border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin:8px 0}
+.ud-locs label{display:flex;gap:8px;align-items:center;padding:4px 0}
+.ud-locs .hint{margin:0 0 4px}
+.loc-chip{background:color-mix(in srgb,var(--matcha) 14%,transparent)!important}
+
+/* cups (staff only) */
+.cup-pick{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--muted);margin-top:4px;grid-column:1/-1}
+.cup-pick select{padding:5px 8px;border-radius:8px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:12.5px}
+.pos-loc{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:600}
+.pos-loc select{padding:7px 10px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-weight:600}
+
+.cups-box{margin-bottom:12px}
+.cups-dl{display:flex;flex-wrap:wrap;gap:8px}.cups-dl .btn{flex:0 0 auto;width:auto}
+.cups-table td,.cups-table th{white-space:nowrap}

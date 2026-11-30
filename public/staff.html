@@ -104,7 +104,7 @@
   <section class="view" id="view-pos" aria-label="Point of sale" hidden>
     <div class="wrap pos">
       <div class="pos-menu">
-        <div class="view-head"><h1>New sale</h1><input class="pos-search" id="posSearch" type="search" placeholder="Search menu…" aria-label="Search menu"></div>
+        <div class="view-head"><h1>New sale</h1><label class="pos-loc" title="Where this POS is: cups come out of this location's stock">📍 <select id="posLoc" aria-label="This POS is at"></select></label><input class="pos-search" id="posSearch" type="search" placeholder="Search menu…" aria-label="Search menu"></div>
         <div class="filters" role="group" aria-label="Category" id="posCats"></div>
         <div class="pos-grid" id="posGrid"></div>
       </div>
@@ -288,12 +288,18 @@
         </form>
       </div>
       <div id="pt-supplies" hidden>
+        <div class="box cups-box">
+          <div class="view-head" style="margin:0"><div><h3>🥤 Cups</h3><p class="hint">Glassware, 16, 18 and 22 oz: sold on orders (the cashier picks the cup), used on shift reports, received, moved between locations. Glassware is reusable, so it's counted but not taken from stock.</p></div></div>
+          <div class="rng" id="cupRange"><div class="chips rng-q" role="group" aria-label="Quick dates"><button type="button" data-rq="today" aria-pressed="false">Today</button><button type="button" data-rq="yesterday" aria-pressed="false">Yesterday</button><button type="button" data-rq="week" aria-pressed="false">This week</button><button type="button" data-rq="month" aria-pressed="false">This month</button></div><div class="rng-d"><label>From<input type="date" data-rf="from"></label><label>To<input type="date" data-rf="to"></label></div></div>
+          <div class="row-btns cups-dl"><a class="btn sm" id="cupXlsx" href="#">⬇ Excel</a><a class="btn ghost sm" id="cupPdf" href="#" target="_blank" rel="noopener">⬇ PDF</a></div>
+          <div id="cupView"></div>
+        </div>
         <p class="hint">Cups, lids, straws, milk, ice… counted <b>per location</b>. Employees update them with their shift sales report (start count, received, left at the end); here you record deliveries, counts and add new items.</p>
         <div class="table-wrap"><table class="otable sup-table"><thead id="supHead"></thead><tbody id="supRows"></tbody></table></div>
         <form class="sup-move" id="supMove" data-perm-box="inventory">
           <b>Record stock</b>
           <select id="smItem" aria-label="Supply"></select><select id="smLoc" aria-label="Location"></select>
-          <select id="smMode" aria-label="What happened"><option value="add">+ Received</option><option value="remove">− Used / thrown out</option><option value="set">= Count (set to)</option></select>
+          <select id="smMode" aria-label="What happened"><option value="add">+ Received</option><option value="remove">− Used / thrown out</option><option value="set">= Count (set to)</option><option value="transfer">⇄ Move to another location</option></select><select id="smTo" aria-label="Move to" hidden></select>
           <input id="smQty" type="number" min="0" step="any" placeholder="qty" aria-label="Quantity"><input id="smWhy" maxlength="120" placeholder="Reason (e.g. delivery)" aria-label="Reason">
           <button class="btn sm" type="submit">Save</button>
         </form>
@@ -349,6 +355,7 @@
           <div><b>Daily cash summary</b><small>Opening cash, cash / GCash / Maya, cash in / out, expected vs counted, over / short</small><span><a class="btn sm" data-rk="cash" data-fmt="xlsx" href="#">Excel</a><a class="btn ghost sm" data-rk="cash" data-fmt="pdf" href="#" target="_blank" rel="noopener">PDF</a></span></div>
           <div><b>Shifts</b><small>Every shift: who, when, sales, cash counted, over / short</small><span><a class="btn sm" data-rk="shifts" data-fmt="xlsx" href="#">Excel</a><a class="btn ghost sm" data-rk="shifts" data-fmt="pdf" href="#" target="_blank" rel="noopener">PDF</a></span></div>
           <div data-perm-box="finance"><b>Expenses &amp; inventory</b><small>Cash out, business and personal expenses by category, product and supply stock movement</small><span><a class="btn sm" data-rk="expenses" data-fmt="xlsx" href="#">Excel</a><a class="btn ghost sm" data-rk="expenses" data-fmt="pdf" href="#" target="_blank" rel="noopener">PDF</a></span></div>
+          <div><b>Cups</b><small>Glassware, 16 / 18 / 22 oz cups: sold, used, received, moved between locations, stock now</small><span><a class="btn sm" data-rk="cups" data-fmt="xlsx" href="#">Excel</a><a class="btn ghost sm" data-rk="cups" data-fmt="pdf" href="#" target="_blank" rel="noopener">PDF</a></span></div>
           <div><b>Inventory</b><small>Sold in these dates and stock left now</small><span><a class="btn sm" data-rk="inventory" data-fmt="xlsx" href="#">Excel</a><a class="btn ghost sm" data-rk="inventory" data-fmt="pdf" href="#" target="_blank" rel="noopener">PDF</a></span></div>
           <div><b>Raw data (CSV)</b><small>For your own spreadsheets</small><span class="rep-csv"><a class="linkbtn" data-ex="orders" href="#">All orders</a><a class="linkbtn" data-ex="items" href="#">Item sales</a><a class="linkbtn" data-ex="daily" href="#">Daily totals</a><a class="linkbtn" data-ex="cash" href="#">Cash in/out</a><a class="linkbtn" data-ex="stock" href="#">Stock log</a></span></div>
         </div>
@@ -921,6 +928,7 @@
       <div class="field"><label for="udRole">Role</label><select id="udRole"><option value="employee">Employee (time in / out only)</option><option value="cashier">Cashier</option><option value="manager">Manager</option><option value="admin">Admin (everything)</option></select></div>
     </div>
     <fieldset class="perm-list" id="udPerms"><legend>Can do</legend></fieldset>
+      <fieldset class="ud-locs" id="udLocs" hidden><legend>📍 Admin-only locations</legend><p class="hint">Only admins can use these (shift reports, POS, reports) unless you tick a person here.</p><div id="udLocList"></div></fieldset>
     <p class="hint" id="udTempHint">The password you set is <b>temporary</b>: they choose their own the first time they sign in (at <b>/staff</b> or the employee portal <b>/portal</b>). Forgot it? Set a new one here. That also unlocks an account locked after 5 wrong tries.</p>
     <label class="switchrow" for="udActive"><input type="checkbox" class="toggle" id="udActive" checked> Account active (can sign in)</label>
     <div class="dlg-foot"><button class="btn danger" type="button" id="udDelete" hidden>Delete account</button><button class="btn" type="submit" id="udSave">Save</button></div>

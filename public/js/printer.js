@@ -192,7 +192,7 @@
     doc.line(o.paymentStatus === 'paid' ? 'PAID' : `NOT PAID - ${PAY[o.paymentMethod] || ''}`).align('left').rule('=');
     for (const i of o.items || []) {
       doc.bold(true).size(1, 2).line(`${i.qty} x ${i.name}`).size(1).bold(false);
-      if (i.oz) doc.bold(i.serve === 'glass').line(`   ${i.oz} oz - ${i.serve === 'glass' ? 'GLASS' : 'CUP'}`).bold(false);
+      if (i.oz) { const c = { glass: 'GLASSWARE', 'cup-16': '16 OZ CUP', 'cup-18': '18 OZ CUP', 'cup-22': '22 OZ CUP', none: 'NO CUP' }[i.cup] || (i.serve === 'glass' ? 'GLASS' : 'CUP'); doc.bold(i.cup === 'glass' || i.serve === 'glass').line(`   ${i.oz} oz - ${c}`).bold(false); }
       if (i.opts) doc.line(`   ${i.opts}`);
       for (const a of i.addons || []) doc.line(`   + ${a.name}`);
       if (i.note) doc.bold(true).line(`   >> ${i.note}`).bold(false);
