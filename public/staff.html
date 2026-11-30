@@ -773,7 +773,7 @@
   <!-- ACTIVITY LOG -->
   <section class="view" id="view-letters" aria-label="Letters from employees" hidden>
     <div class="wrap">
-      <div class="view-head"><div><h1>💌 Letters</h1><p class="hint">What your employees like and don't like about you, the shop and their coworkers. Only admins see this page. Employees are told that coworkers and managers never see their letters, and that the owner sees their name.</p></div>
+      <div class="view-head"><div><h1>💌 Letters</h1><p class="hint">What your employees like and don't like about you, the shop and their coworkers. Only admins see this page, with the writer's name. Employees are told their coworkers and managers never see their letters.</p></div>
         <div class="seg-tabs" role="group" aria-label="Show"><button type="button" data-ltf="all" aria-pressed="true">All</button><button type="button" data-ltf="unread" aria-pressed="false">Unread</button></div></div>
       <div id="ltList" class="lt-list"></div>
     </div>
@@ -944,6 +944,7 @@
       <div class="field"><label for="udRole">Role</label><select id="udRole"><option value="employee">Employee (time in / out only)</option><option value="cashier">Cashier</option><option value="manager">Manager</option><option value="admin">Admin (everything)</option></select></div>
     </div>
     <fieldset class="perm-list" id="udPerms"><legend>Can do</legend></fieldset>
+      <fieldset class="ud-locs" id="udSr" hidden><legend>🧾 Shift sales report</legend><label class="ud-sr"><input type="checkbox" id="udSrOn"> Can fill in shift sales reports in their portal</label><p class="hint">Only people you tick here see the Report tab. Admins always can.</p></fieldset>
       <fieldset class="ud-locs" id="udLocs" hidden><legend>📍 Admin-only locations</legend><p class="hint">Only admins can use these (shift reports, POS, reports) unless you tick a person here.</p><div id="udLocList"></div></fieldset>
     <p class="hint" id="udTempHint">The password you set is <b>temporary</b>: they choose their own the first time they sign in (at <b>/staff</b> or the employee portal <b>/portal</b>). Forgot it? Set a new one here. That also unlocks an account locked after 5 wrong tries.</p>
     <label class="switchrow" for="udActive"><input type="checkbox" class="toggle" id="udActive" checked> Account active (can sign in)</label>

@@ -1657,3 +1657,5 @@ body.sees-cost .field.cost-col{display:grid}
   .pt-nav button{font-size:11px;padding:7px 0}
   #vHome{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 }
+
+.ud-sr{display:flex;align-items:center;gap:8px;font-weight:500}
