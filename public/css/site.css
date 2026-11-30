@@ -1694,3 +1694,4 @@ body.sees-cost .field.cost-col{display:grid}
 .ls-days td.num{position:relative}
 .ls-mini{display:block;height:3px;margin-top:3px;margin-left:auto;background:color-mix(in srgb,var(--matcha) 55%,transparent);border-radius:99px}
 .cl-empty{padding:10px 14px}.cl-empty .cl-head{margin:0}
+.ls-warn{margin:10px 0 0;padding:8px 10px;border-radius:10px;font-size:13.5px;background:color-mix(in srgb,var(--hojicha) 14%,var(--card))}

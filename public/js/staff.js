@@ -1680,6 +1680,7 @@
             ${Object.keys(x.pos.byMethod).length ? `<dt>POS payments</dt><dd><small>${Object.entries(x.pos.byMethod).map(([k, v]) => `${esc(M[k] || k)} ${money(v)}`).join(' · ')}</small></dd>` : ''}
             ${x.reports.staff.length ? `<dt>Reports by</dt><dd><small>${x.reports.staff.map(esc).join(', ')}</small></dd>` : ''}
           </dl>
+          ${x.bothDays?.length ? `<p class="ls-warn">⚠️ ${x.bothDays.length} day${x.bothDays.length === 1 ? '' : 's'} with POS sales <b>and</b> a shift report here. Both are added; if the report also lists the POS sales, they're counted twice.</p>` : ''}
           ${x.top.length ? `<p class="ls-top"><small class="hint">Top:</small> ${x.top.slice(0, 3).map(t => `${esc(t.name)} <small class="muted">×${t.qty}</small>`).join(', ')}</p>` : ''}
         </article>`).join('')}</div>
         ${S.days.filter(d => Object.values(d.byLocation).some(Boolean)).length > 1 ? `<details class="ls-days"><summary>Day by day <small class="muted">(${S.days.filter(d => Object.values(d.byLocation).some(Boolean)).length} days with sales)</small></summary><div class="table-wrap"><table class="otable"><thead><tr><th>Day</th>${L.map(x => `<th class="num">${esc(x.name)}</th>`).join('')}<th class="num">Total</th></tr></thead>
