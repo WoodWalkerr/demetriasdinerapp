@@ -1338,9 +1338,10 @@
     const discWhy = d === 'code' ? (!posCode ? 'Type the promo code and tap Check.' : t.need ? bogoNeedText(posCode, t.need) : t.sub < posCode.minCents ? `${posCode.code} needs a minimum order of ${money(posCode.minCents)}.` : '')
       : d === 'custom' ? (!t.disc ? 'Enter the discount amount.' : $('#posCustWhy').value.trim().length < 3 ? 'Write the reason for the discount.' : '') : '';
     const btn = $('#posCharge');
-    btn.disabled = !ticketLines.length || posBusy || !me.shift || needId || !!discWhy || !!v.error;
-    btn.textContent = posBusy ? 'Saving…' : ticketLines.length ? `Charge ${money(t.total)} · ${PAY[v.method]}` : 'Charge';
-    $('#posNote').textContent = !me.shift ? 'Open your shift to take payments.' : needId ? 'Enter the ID number for this discount.' : ticketLines.length && discWhy ? discWhy : ticketLines.length && v.error ? v.error : '';
+    const free = ticketLines.length && t.total === 0; // 100% off: nothing to pay
+    btn.disabled = !ticketLines.length || posBusy || !me.shift || needId || !!discWhy || (!!v.error && !free);
+    btn.textContent = posBusy ? 'Saving…' : free ? 'Save · ₱0 (nothing to pay)' : ticketLines.length ? `Charge ${money(t.total)} · ${PAY[v.method]}` : 'Charge';
+    $('#posNote').textContent = !me.shift ? 'Open your shift to take payments.' : needId ? 'Enter the ID number for this discount.' : ticketLines.length && discWhy ? discWhy : ticketLines.length && v.error && !free ? v.error : '';
   }
   $('#posLines').addEventListener('click', e => { const b = e.target.closest('[data-tq]'); if (!b) return; const l = ticketLines[+b.dataset.tq]; l.qty += +b.dataset.d; if (l.qty <= 0) ticketLines.splice(+b.dataset.tq, 1); renderTicket(); });
   $('#posDisc').addEventListener('change', renderTicket);
@@ -1384,7 +1385,7 @@
   $('#posClear').onclick = resetTicket;
   $('#posForm').addEventListener('submit', async e => {
     e.preventDefault(); if (posBusy || !ticketLines.length) return;
-    const v = posPay.value(); if (v.error) return;
+    const free = posTotals().total === 0, v = free ? { payments: [], tenderedCents: null } : posPay.value(); if (v.error) return;
     posBusy = true; updateCharge();
     try {
       const o = await api('/api/staff/pos', { method: 'POST', body: {

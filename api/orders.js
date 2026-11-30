@@ -89,8 +89,8 @@ async function createOrder(req, res) {
   const settings = await getSettings();
   if (!settings.accepting) throw new HttpError(409, "We're not taking online orders right now. Please order at the counter.");
 
-  const method = String(b.paymentMethod || 'counter');
-  const pm = PAYMENT_METHODS[method];
+  let method = String(b.paymentMethod || 'counter');
+  let pm = PAYMENT_METHODS[method];
   if (!pm) throw new HttpError(400, 'Choose how you want to pay.');
   if (pm.online && !(settings.payOnline && paymongoConfigured())) throw new HttpError(409, 'That payment option is unavailable right now. Please choose another.');
   if (method === 'counter' && !settings.payCounter) throw new HttpError(409, 'Please pay online with GCash or Maya.');
@@ -162,8 +162,11 @@ async function createOrder(req, res) {
   const discount = deal.offCents + loy.off + codeOff;
   const discountType = [dealsDiscountLabel(deal.applied), loy.label, promo ? `Promo ${promo.code} · ${codeLabel(promo)}` : ''].filter(Boolean).join(' + ') || null;
   const total = subtotal - discount + fee;
+  // fully discounted (e.g. a 100% promo code, nothing to deliver): nothing to pay, so no payment step
+  const free = total === 0;
+  if (free) { method = 'counter'; pm = PAYMENT_METHODS.counter; }
   const order = { id: crypto.randomUUID(), token: crypto.randomBytes(18).toString('base64url'), code: makeCode('D') };
-  const payStatus = pm.online ? 'pending' : pm.manual ? 'awaiting_proof' : 'unpaid';
+  const payStatus = free ? 'paid' : pm.online ? 'pending' : pm.manual ? 'awaiting_proof' : 'unpaid';
 
   const took = await takeStock(items, `Order #${order.code}`);
   try {
