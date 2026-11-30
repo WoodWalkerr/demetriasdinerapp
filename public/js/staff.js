@@ -698,18 +698,18 @@
   // rates
   let pyRates = null;
   async function loadPyRates() { try { pyRates = await api('/api/staff/payroll?rates=1'); renderPyRates(); } catch (err) { fail(err); } }
-  const RT_UNIT = { daily: 'day', weekly: 'week', monthly: 'month' };
-  const pyRateShort = (r) => (r ? `${peso(r.cents)}/${{ daily: 'day', weekly: 'wk', monthly: 'mo' }[r.type]}` : '—');
-  const rtDay = (type, cents, days) => (!cents ? 0 : type === 'daily' ? cents : type === 'weekly' ? cents / days : cents * 12 / (52 * days + 1));
+  const RT_UNIT = { daily: 'day', weekly: 'week', monthly: 'month', hourly: 'hour' }; // hourly: part-timers
+  const pyRateShort = (r) => (r ? `${peso(r.cents)}/${{ daily: 'day', weekly: 'wk', monthly: 'mo', hourly: 'hr' }[r.type]}` : '—');
+  const rtDay = (type, cents, days) => (!cents || type === 'hourly' ? 0 : type === 'daily' ? cents : type === 'weekly' ? cents / days : cents * 12 / (52 * days + 1));
   const cafeToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila' }).format(new Date(Date.now() - 4 * 3600e3));
   function renderPyRates() {
     const today = cafeToday();
     $('#pyRates').innerHTML = pyRates.employees.map(({ user, pay }) => {
       const now = [...pay.rates].reverse().find(r => r.from <= today) || null, next = pay.rates.find(r => r.from > today);
       return `<tr data-pru="${esc(user.id)}"><td><b>${esc(user.name)}</b> <small class="hint">${esc(user.role)}${user.active ? '' : ' · inactive'}</small></td>
-      <td>${now ? `<b>${peso(now.cents)}</b> per ${RT_UNIT[now.type]}${now.type !== 'daily' ? ` <small class="hint">(${now.days}-day week)</small>` : ''}<br><small class="hint">since ${now.from === '2000-01-01' ? 'the start' : aDate(now.from)}${pay.rates.length > 1 ? ` · ${pay.rates.length} rates in history` : ''}</small>` : '<span class="warn-t">No rate yet</span>'}
+      <td>${now ? `<b>${peso(now.cents)}</b> per ${RT_UNIT[now.type]}${now.type === 'hourly' ? ' <small class="hint">(part-time: paid for hours worked)</small>' : now.type !== 'daily' ? ` <small class="hint">(${now.days}-day week)</small>` : ''}<br><small class="hint">since ${now.from === '2000-01-01' ? 'the start' : aDate(now.from)}${pay.rates.length > 1 ? ` · ${pay.rates.length} rates in history` : ''}</small>` : '<span class="warn-t">No rate yet</span>'}
         ${next ? `<br><small class="pr-next">🔜 ${peso(next.cents)} per ${RT_UNIT[next.type]} from ${aDate(next.from)}</small>` : ''}</td>
-      <td class="num">${now ? peso(Math.round(rtDay(now.type, now.cents, now.days))) : '—'}</td>
+      <td class="num">${now && now.type !== 'hourly' ? peso(Math.round(rtDay(now.type, now.cents, now.days))) : '—'}</td>
       <td class="num">${now?.otRateCents ? peso(now.otRateCents) : '—'}</td>
       <td><input type="checkbox" class="toggle" data-prf="deductLate" ${pay.deductLate ? 'checked' : ''} aria-label="Deduct late"></td>
       <td><input type="checkbox" class="toggle" data-prf="deductUndertime" ${pay.deductUndertime ? 'checked' : ''} aria-label="Deduct undertime"></td>
@@ -732,8 +732,8 @@
   function rtRefresh() {
     $$('#rtRows [data-rt]').forEach(row => {
       const v = (k) => row.querySelector(`[data-rk="${k}"]`).value, type = v('type'), cents = Math.round(+v('amount') * 100), days = +v('days') || 6;
-      row.querySelector('.rt-days').hidden = type === 'daily';
-      row.querySelector('[data-rtday]').textContent = cents ? `One day = ${peso(Math.round(rtDay(type, cents, days)))}${type === 'monthly' ? ` · a pay period = ${peso(Math.round(cents / 2))}` : type === 'weekly' ? ` · a full week = ${peso(cents)}` : ''}` : '';
+      row.querySelector('.rt-days').hidden = type === 'daily' || type === 'hourly';
+      row.querySelector('[data-rtday]').textContent = cents && type === 'hourly' ? `Paid for the hours worked · 4 hours = ${peso(cents * 4)} · 8 hours = ${peso(cents * 8)} · overtime at the OT rate (or this rate if blank) · no late / undertime deductions` : cents ? `One day = ${peso(Math.round(rtDay(type, cents, days)))}${type === 'monthly' ? ` · a pay period = ${peso(Math.round(cents / 2))}` : type === 'weekly' ? ` · a full week = ${peso(cents)}` : ''}` : '';
     });
   }
   $('#pyRates').addEventListener('click', e => {
