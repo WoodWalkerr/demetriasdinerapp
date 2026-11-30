@@ -95,6 +95,22 @@
     <div class="pt-list" id="mList"></div>
   </section>
 
+  <section class="box lt-box" id="ltBox">
+    <div class="pt-row-head"><h2>💌 Letter to the owner</h2></div>
+    <p class="pt-alert info lt-who" id="ltWho">🔒 <b>Private.</b> Your coworkers and managers never see your letters. <b>Only the owner (admin) reads them, and the owner can see your name.</b></p>
+    <form id="ltForm" novalidate>
+      <fieldset class="lt-about"><legend>What's it about? <span class="opt-t">(pick any)</span></legend>
+        <label><input type="checkbox" value="owner"> 👤 The owner</label><label><input type="checkbox" value="shop"> 🏪 The shop</label><label><input type="checkbox" value="coworkers"> 🤝 Coworkers</label><label><input type="checkbox" value="other"> 💬 Something else</label>
+      </fieldset>
+      <div class="field"><label for="ltLikes">👍 What I like</label><textarea id="ltLikes" rows="3" maxlength="3000" placeholder="What's going well, who's been great, what you enjoy…"></textarea></div>
+      <div class="field"><label for="ltDislikes">👎 What I don't like</label><textarea id="ltDislikes" rows="3" maxlength="3000" placeholder="What bothers you, what isn't fair, what makes work harder…"></textarea></div>
+      <div class="field"><label for="ltIdeas">💡 Ideas <span class="opt-t">(optional)</span></label><textarea id="ltIdeas" rows="2" maxlength="3000" placeholder="What would make it better?"></textarea></div>
+      <button class="btn" type="submit" id="ltSend">Send to the owner</button>
+      <p class="note" id="ltNote" role="status"></p>
+    </form>
+    <details class="lt-mine" id="ltMineBox" hidden><summary>My letters (<span id="ltCount">0</span>)</summary><div id="ltMine"></div></details>
+  </section>
+
   <details class="box pt-more">
     <summary>🔒 Change my password</summary>
     <form id="pw2Form" novalidate>

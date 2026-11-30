@@ -50,7 +50,7 @@
     if (me.mustChangePassword) return showPw(true);
     show('#vHome'); load();
   }
-  $('#ptLogout').onclick = async () => { try { await api('/api/staff/logout', { method: 'POST' }); } catch {} me = null; data = null; clearInterval(tick); showLogin(); };
+  $('#ptLogout').onclick = async () => { try { await api('/api/staff/logout', { method: 'POST' }); } catch {} me = null; data = null; lt = null; $('#ltMine').innerHTML = ''; $('#ltForm').reset(); clearInterval(tick); showLogin(); };
 
   // ---------------------------------------------------------------- passwords
   function showPw(forced) {
@@ -88,6 +88,7 @@
       clockOffset = new Date(data.serverTime) - Date.now();
       render();
       if (!sr) loadSR();
+      if (!lt) loadLetters();
     } catch (err) {
       if (err.status === 401) return showLogin();
       if (err.status === 403 && /temporary password/.test(err.message)) return showPw(true);
@@ -293,6 +294,35 @@
   let sr = null, srTimer = null, srBusy = false;
   const pesoP = (c) => (c < 0 ? '−' : '') + '₱' + (Math.abs(c || 0) / 100).toLocaleString('en-PH', { minimumFractionDigits: Math.abs(c || 0) % 100 ? 2 : 0, maximumFractionDigits: 2 });
   const toC = (v) => (v === '' || v == null ? null : Math.round(Number(v) * 100));
+  // ---------------------------------------------------------------- letters to the owner (only I see mine; only admins read them)
+  let lt = null;
+  const LT_ABOUT = { owner: '👤 The owner', shop: '🏪 The shop', coworkers: '🤝 Coworkers', other: '💬 Something else' };
+  async function loadLetters() { try { lt = await api('/api/staff/letters'); renderLetters(); } catch {} }
+  function renderLetters() {
+    const L = lt?.letters || [];
+    $('#ltMineBox').hidden = !L.length; $('#ltCount').textContent = L.length;
+    $('#ltMine').innerHTML = L.map((l) => `<article class="lt-card"><div class="lt-meta"><span>${esc(new Date(l.createdAt).toLocaleString('en-PH', { timeZone: TZ, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}</span>
+      <span class="att-chip ${l.read ? 'ok' : 'pending'}">${l.read ? 'Read by the owner' : 'Not read yet'}</span></div>
+      <p class="lt-tags">${l.about.map((a) => esc(LT_ABOUT[a] || a)).join(' · ')}</p>
+      ${l.likes ? `<p><b>👍 Like:</b> ${esc(l.likes)}</p>` : ''}${l.dislikes ? `<p><b>👎 Don't like:</b> ${esc(l.dislikes)}</p>` : ''}${l.ideas ? `<p><b>💡 Ideas:</b> ${esc(l.ideas)}</p>` : ''}
+      ${l.read ? '' : `<button class="linkbtn" type="button" data-ltdel="${esc(l.id)}">Take it back</button>`}</article>`).join('');
+  }
+  $('#ltForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const about = [...document.querySelectorAll('#ltForm .lt-about input:checked')].map((i) => i.value);
+    const b = { about, likes: $('#ltLikes').value, dislikes: $('#ltDislikes').value, ideas: $('#ltIdeas').value };
+    $('#ltNote').textContent = ''; $('#ltSend').disabled = true;
+    try {
+      await api('/api/staff/letters', { method: 'POST', body: b });
+      $('#ltForm').reset(); toast('Sent. Only the owner will read it.'); $('#ltNote').textContent = '✓ Sent to the owner.'; loadLetters();
+    } catch (err) { $('#ltNote').textContent = err.message; }
+    $('#ltSend').disabled = false;
+  });
+  $('#ltMine').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-ltdel]'); if (!b || !confirm('Take this letter back? The owner won\'t see it.')) return;
+    try { await api('/api/staff/letters', { method: 'DELETE', body: { id: b.dataset.ltdel } }); toast('Letter taken back'); loadLetters(); } catch (err) { toast(err.message); }
+  });
+
   async function loadSR() { try { sr = await api('/api/staff/salesreport'); renderSR(); } catch (err) { if (err.status !== 401) $('#srBox').hidden = true; } }
   function renderSR() {
     $('#srBox').hidden = false;

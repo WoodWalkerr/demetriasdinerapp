@@ -22,6 +22,7 @@ import { schedules } from '../lib/staff/schedules.js';
 import { payroll } from '../lib/staff/payroll.js';
 import { reports } from '../lib/staff/rangereports.js';
 import { salesreport, supplies } from '../lib/staff/salesreports.js';
+import { letters } from '../lib/staff/letters.js';
 
 const ROUTES = {
   login:    [['GET', 'POST'], login],
@@ -57,6 +58,7 @@ const ROUTES = {
   payroll:     [['GET', 'POST', 'PUT'], payroll],      // payroll (permission: payroll, confidential)
   salesreport: [['GET', 'POST', 'PUT'], salesreport],       // shift sales reports (pop-up, New Road, store)
   supplies:    [['GET', 'POST', 'PUT'], supplies],          // cups, lids, milk… per location (permission: inventory to change)
+  letters:     [['GET', 'POST', 'PUT', 'DELETE'], letters], // private letters to the owner (employees write; only admins read, with names)
   reports:     [['GET'], reports],                     // sales breakdown, daily cash, shifts, inventory for any dates (Excel / PDF)
 };
 const wrapped = Object.fromEntries(Object.entries(ROUTES).map(([k, [methods, fn]]) => [k, route(methods, async (req, res) => { await ensureSchema(); return fn(req, res); })]));

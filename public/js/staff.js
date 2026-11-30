@@ -181,6 +181,8 @@
     $('#userName').textContent = d.user.name;
     $('#userRole').textContent = `${d.roles[d.user.role]?.label || d.user.role} · @${d.user.username}`;
     $$('.tabs a').forEach(a => { a.hidden = !!a.dataset.perm && !can(a.dataset.perm); });
+    $$('[data-admin]').forEach(el => { el.hidden = d.user.role !== 'admin'; }); // letters + locations: admins only
+    if (d.user.role === 'admin') loadLetters(true);
     $$('[data-perm-box]').forEach(el => { el.hidden = !can(el.dataset.permBox); });
     $$('[data-perm-opt]').forEach(o => { o.hidden = o.disabled = !can(o.dataset.permOpt); });
     updateShiftUi();
@@ -248,16 +250,44 @@
   $$('[data-theme-set]').forEach(b => b.onclick = () => setTheme(b.dataset.themeSet));
 
   // ===================================================================== tabs
-  const TABS = ['board', 'pos', 'orders', 'shift', 'products', 'sales', 'finance', 'settings', 'users', 'activity', 'attendance', 'schedules', 'payroll'];
+  const TABS = ['board', 'pos', 'orders', 'shift', 'products', 'sales', 'finance', 'settings', 'users', 'activity', 'attendance', 'schedules', 'payroll', 'letters'];
   function route() {
     let tab = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'board';
     const link = $(`.tabs a[data-tab="${tab}"]`);
     if (link?.hidden) tab = $$('.tabs a').find(a => !a.hidden)?.dataset.tab || 'board'; // first tab this person may use
     TABS.forEach(t => { $('#view-' + t).hidden = t !== tab; });
     $$('.tabs a').forEach(a => a.dataset.tab === tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
-    ({ orders: loadHistory, shift: () => { loadShift(); loadCashSum(); loadSRS(); }, sales: () => { loadDashboard(); loadReport(); loadRep(); }, finance: () => { loadFinance(); loadExr(); }, products: renderProducts, users: loadUsers, settings: () => { renderSettings(); loadCodes(); loadDeals(); }, pos: renderPosMenu, activity: loadActivity, attendance: loadAttendance, schedules: () => loadSchedules(), payroll: () => { loadPayroll(pyPeriod); loadPyHist(); } }[tab] || (() => {}))();
+    ({ orders: loadHistory, shift: () => { loadShift(); loadCashSum(); loadSRS(); }, sales: () => { loadDashboard(); loadReport(); loadRep(); }, finance: () => { loadFinance(); loadExr(); }, products: renderProducts, users: loadUsers, settings: () => { renderSettings(); loadCodes(); loadDeals(); }, pos: renderPosMenu, activity: loadActivity, letters: () => loadLetters(), attendance: loadAttendance, schedules: () => loadSchedules(), payroll: () => { loadPayroll(pyPeriod); loadPyHist(); } }[tab] || (() => {}))();
   }
   window.addEventListener('hashchange', route);
+
+  // ===================================================================== LETTERS (admin only)
+  // Employees write them in /portal; coworkers and managers never see them. Nothing here goes into the Activity log.
+  let ltData = null, ltFilter = 'all';
+  const LT_ABOUT = { owner: '👤 Owner', shop: '🏪 Shop', coworkers: '🤝 Coworkers', other: '💬 Other' };
+  async function loadLetters(badgeOnly) {
+    if (me?.user?.role !== 'admin') return;
+    try { ltData = await api('/api/staff/letters?all=1'); } catch (err) { if (!badgeOnly) fail(err); return; }
+    $('#ltBadge').hidden = !ltData.unread; $('#ltBadge').textContent = ltData.unread;
+    if (!badgeOnly || !$('#view-letters').hidden) renderLetters();
+  }
+  function renderLetters() {
+    const L = (ltData?.letters || []).filter(l => ltFilter === 'all' || !l.read);
+    $('#ltList').innerHTML = L.length ? L.map(l => `<article class="box lt-card ${l.read ? '' : 'unread'}">
+      <div class="lt-meta"><b>${esc(l.writer)}</b>${l.writerRole ? ` <small class="hint">${esc(me.roles?.[l.writerRole]?.label || l.writerRole)}</small>` : ''}<span class="hint">${esc(new Date(l.createdAt).toLocaleString('en-PH', { timeZone: 'Asia/Manila', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}</span>${l.read ? '' : '<span class="att-chip warn">New</span>'}</div>
+      <p class="lt-tags">${l.about.map(a => `<span class="loc-chip">${esc(LT_ABOUT[a] || a)}</span>`).join(' ')}</p>
+      ${l.likes ? `<div class="lt-part"><h4>👍 Likes</h4><p>${esc(l.likes)}</p></div>` : ''}${l.dislikes ? `<div class="lt-part"><h4>👎 Doesn't like</h4><p>${esc(l.dislikes)}</p></div>` : ''}${l.ideas ? `<div class="lt-part"><h4>💡 Ideas</h4><p>${esc(l.ideas)}</p></div>` : ''}
+      <div class="row-btns"><button class="btn ghost sm" type="button" data-ltread="${esc(l.id)}" data-v="${l.read ? '0' : '1'}">${l.read ? 'Mark unread' : '✓ Mark read'}</button><button class="btn ghost sm danger" type="button" data-ltdel="${esc(l.id)}">Delete</button></div></article>`).join('')
+      : `<p class="empty">${ltFilter === 'unread' ? 'No unread letters.' : 'No letters yet. Employees write them from their portal (💌 Letter to the owner).'}</p>`;
+  }
+  $$('[data-ltf]').forEach(b => b.onclick = () => { ltFilter = b.dataset.ltf; $$('[data-ltf]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); renderLetters(); });
+  $('#ltList').addEventListener('click', async e => {
+    const r = e.target.closest('[data-ltread]'), d = e.target.closest('[data-ltdel]');
+    try {
+      if (r) { await api('/api/staff/letters', { method: 'PUT', body: { id: r.dataset.ltread, read: r.dataset.v === '1' } }); await loadLetters(); }
+      if (d && confirm('Delete this letter for good?')) { await api('/api/staff/letters', { method: 'DELETE', body: { id: d.dataset.ltdel } }); toast('Letter deleted'); await loadLetters(); }
+    } catch (err) { fail(err); }
+  });
 
 
   // ===================================================================== ATTENDANCE (DTR)
@@ -2108,6 +2138,7 @@
   let qrmDraft = null, qrDraft = null, setMapObj = null, storeMk = null, storePin = null, tiersDraft = null;
   function renderSettings() {
     if (!settings || $('#view-settings').hidden) return;
+    renderLocs();
     $('#acceptToggle').checked = settings.accepting;
     $('#payOnlineToggle').checked = settings.payOnline;
     $('#payCounterToggle').checked = settings.payCounter;
@@ -2189,6 +2220,28 @@
     else storeMk.setLatLng([storePin.lat, storePin.lng]);
     $('#storePinInfo').textContent = `Store pin: ${storePin.lat.toFixed(5)}, ${storePin.lng.toFixed(5)}`;
   }
+  // ---- locations (admin): rename, add, remove, admin-only
+  let locDraft = null;
+  function renderLocs() {
+    if (me?.user?.role !== 'admin') return;
+    if (!locDraft) locDraft = (settings.locations || []).map(l => ({ ...l }));
+    $('#locRows').innerHTML = locDraft.map((l, i) => `<div class="loc-row"><input data-ln="${i}" value="${esc(l.name)}" maxlength="40" aria-label="Location name" placeholder="e.g. Mall kiosk">
+      <label class="loc-ro"><input type="checkbox" data-lr="${i}" ${l.restricted ? 'checked' : ''}> Admin-only</label>
+      ${l.key === 'store' ? '<small class="hint" title="Online orders use this one">online orders</small>' : `<button class="btn ghost sm" type="button" data-lx="${i}" aria-label="Remove ${esc(l.name)}">Remove</button>`}</div>`).join('');
+  }
+  $('#locRows').addEventListener('input', e => { const n = e.target.closest('[data-ln]'); if (n) locDraft[+n.dataset.ln].name = n.value; const r = e.target.closest('[data-lr]'); if (r) locDraft[+r.dataset.lr].restricted = r.checked; });
+  $('#locRows').addEventListener('change', e => { const r = e.target.closest('[data-lr]'); if (r) locDraft[+r.dataset.lr].restricted = r.checked; });
+  $('#locRows').addEventListener('click', e => { const x = e.target.closest('[data-lx]'); if (!x) return; locDraft.splice(+x.dataset.lx, 1); renderLocs(); });
+  $('#locAdd').onclick = () => { locDraft.push({ name: '' }); renderLocs(); $(`[data-ln="${locDraft.length - 1}"]`).focus(); };
+  $('#locSave').onclick = async () => {
+    const gone = (settings.locations || []).filter(l => !locDraft.some(d => d.key === l.key));
+    if (gone.length && !confirm(`Remove ${gone.map(l => l.name).join(', ')}? It disappears from the POS, shift reports and stock. Old reports keep its name.`)) return;
+    const body = locDraft.map(l => ({ ...(l.key ? { key: l.key } : {}), name: l.name, restricted: !!l.restricted }));
+    locDraft = null;
+    if (await saveSettings({ locations: body }, 'Locations saved')) renderPosLoc(); else locDraft = body;
+    renderLocs();
+  };
+
   async function saveSettings(patch, msg = 'Saved') {
     let ok = false;
     try { settings = await api('/api/staff/settings', { method: 'PUT', body: patch }); toast(msg); ok = true; } catch (err) { fail(err); }

@@ -53,6 +53,7 @@
         <a href="#payroll" data-tab="payroll" data-perm="payroll">Payroll</a>
         <a href="#users" data-tab="users" data-perm="users">Users</a>
         <a href="#activity" data-tab="activity" data-perm="audit">Activity</a>
+        <a href="#letters" data-tab="letters" data-admin hidden>Letters <b class="badge" id="ltBadge" hidden>0</b></a>
       </nav>
       <div class="top-actions">
         <a class="shift-pill" href="#shift" id="shiftPill"><i></i><span id="shiftPillT">No shift</span></a>
@@ -420,6 +421,12 @@
     <div class="wrap">
       <div class="view-head"><h1>Settings</h1></div>
       <div class="settings-grid">
+        <div class="box loc-box" id="locBox" data-admin hidden>
+          <h3>📍 Locations</h3>
+          <p class="hint">Where you sell: shift reports, cup and supply stock, and each POS use these. <b>Admin-only</b> locations are hidden from everyone except admins and the people you tick in Users → Edit. Removing a location hides it from now on; old reports keep its name.</p>
+          <div id="locRows"></div>
+          <div class="row-btns"><button class="btn ghost sm" type="button" id="locAdd">+ Add location</button><button class="btn sm" type="button" id="locSave">Save locations</button></div>
+        </div>
         <div class="box">
           <h3>Online ordering</h3>
           <label class="switchrow" for="acceptToggle"><input type="checkbox" class="toggle" id="acceptToggle" checked> Taking online orders</label>
@@ -763,6 +770,14 @@
   </section>
 
   <!-- ACTIVITY LOG -->
+  <section class="view" id="view-letters" aria-label="Letters from employees" hidden>
+    <div class="wrap">
+      <div class="view-head"><div><h1>💌 Letters</h1><p class="hint">What your employees like and don't like about you, the shop and their coworkers. Only admins see this page. Employees are told that coworkers and managers never see their letters, and that the owner sees their name.</p></div>
+        <div class="seg-tabs" role="group" aria-label="Show"><button type="button" data-ltf="all" aria-pressed="true">All</button><button type="button" data-ltf="unread" aria-pressed="false">Unread</button></div></div>
+      <div id="ltList" class="lt-list"></div>
+    </div>
+  </section>
+
   <section class="view" id="view-activity" aria-label="Activity log" hidden>
     <div class="wrap">
       <div class="view-head"><div><h1>Activity log</h1><p class="note left">Who changed prices, voided orders, deleted expenses and more. Entries can't be edited or deleted.</p></div></div>

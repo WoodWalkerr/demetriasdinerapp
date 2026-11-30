@@ -1614,3 +1614,28 @@ body.sees-cost .field.cost-col{display:grid}
 .cups-box{margin-bottom:12px}
 .cups-dl{display:flex;flex-wrap:wrap;gap:8px}.cups-dl .btn{flex:0 0 auto;width:auto}
 .cups-table td,.cups-table th{white-space:nowrap}
+
+/* locations editor (Settings, admin) */
+.loc-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 8px}
+.loc-row input[data-ln]{flex:1 1 160px;min-width:0;padding:9px 11px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:inherit}
+.loc-ro{display:flex;align-items:center;gap:6px;font-size:14px;white-space:nowrap}
+.loc-row .btn{flex:0 0 auto;width:auto}
+/* letters */
+.lt-about{border:0;padding:0;margin:0 0 12px;display:flex;flex-wrap:wrap;gap:8px}
+.lt-about legend{font-weight:600;margin-bottom:6px;padding:0}
+.lt-about label{display:flex;align-items:center;gap:6px;padding:8px 12px;border:1.5px solid var(--line);border-radius:999px;font-size:14.5px;cursor:pointer}
+.lt-about label:has(input:checked){border-color:var(--matcha);background:color-mix(in srgb,var(--matcha) 10%,var(--card))}
+.lt-box textarea{width:100%;box-sizing:border-box;padding:10px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:inherit;resize:vertical}
+.lt-who{margin-bottom:12px}
+.lt-mine{margin-top:14px}
+.lt-mine summary{cursor:pointer;font-weight:600}
+.lt-list{display:grid;gap:12px;max-width:760px}
+.lt-card{padding:14px 16px;border-radius:14px}
+.lt-mine .lt-card{border:1px solid var(--line);margin-top:10px}
+.lt-card.unread{border-left:4px solid var(--matcha)}
+.lt-meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:6px}
+.lt-tags{margin:0 0 8px;font-size:14px}
+.lt-card p{white-space:pre-wrap;overflow-wrap:anywhere;margin:4px 0}
+.lt-part h4{margin:10px 0 2px;font-size:14px}
+.lt-card .row-btns{margin-top:10px;display:flex;flex-wrap:wrap;gap:8px}
+.lt-card .row-btns .btn{flex:0 0 auto;width:auto}
