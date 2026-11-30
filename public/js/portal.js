@@ -48,9 +48,32 @@
   function afterSignIn() {
     $('#ptUserBar').hidden = false; $('#ptStaffLink').hidden = !(me.perms || []).length;
     if (me.mustChangePassword) return showPw(true);
-    show('#vHome'); load();
+    $('#acName').textContent = me.name || ''; $('#acUser').textContent = me.username ? '@' + me.username : '';
+    show('#vHome'); pane(location.hash.slice(1) || 'today'); load();
   }
-  $('#ptLogout').onclick = async () => { try { await api('/api/staff/logout', { method: 'POST' }); } catch {} me = null; data = null; lt = null; $('#ltMine').innerHTML = ''; $('#ltForm').reset(); clearInterval(tick); showLogin(); };
+
+  // ---------------------------------------------------------------- tabs (Today · Report · Schedule · My DTR · Letter · Account)
+  const PANES = ['today', 'report', 'schedule', 'dtr', 'letters', 'account'];
+  let curPane = 'today', wantPane = null;
+  function pane(p, user) {
+    if (!PANES.includes(p)) p = 'today';
+    const btn = $(`#ptNav [data-go="${p}"]`);
+    if (btn.hidden) { wantPane = p; p = 'today'; } else wantPane = null; // e.g. #report before the report has loaded
+    curPane = p;
+    document.querySelectorAll('#vHome [data-pane]').forEach((el) => el.classList.toggle('pane-off', el.dataset.pane !== p));
+    document.querySelectorAll('#ptNav [data-go]').forEach((b) => (b.dataset.go === p ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
+    if (user) { history.replaceState(null, '', '#' + p); window.scrollTo(0, 0); }
+    if (p === 'letters' && !lt) loadLetters();
+  }
+  $('#ptNav').addEventListener('click', (e) => { const b = e.target.closest('[data-go]'); if (b) pane(b.dataset.go, true); });
+  window.addEventListener('hashchange', () => { if (!$('#vHome').hidden) pane(location.hash.slice(1)); });
+  // the Report tab is there only when this person does shift sales reports
+  new MutationObserver(() => {
+    const off = $('#srBox').hidden; $('#ptNav [data-go="report"]').hidden = off;
+    if (off && curPane === 'report') pane('today'); else if (!off && wantPane === 'report') pane('report');
+  }).observe($('#srBox'), { attributes: true, attributeFilter: ['hidden'] });
+  $('#acGuide').onclick = () => $('#gdOpen').click();
+  $('#ptLogout').onclick = async () => { try { await api('/api/staff/logout', { method: 'POST' }); } catch {} me = null; data = null; lt = null; $('#ltMine').innerHTML = ''; $('#ltForm').reset(); history.replaceState(null, '', location.pathname); clearInterval(tick); showLogin(); };
 
   // ---------------------------------------------------------------- passwords
   function showPw(forced) {
@@ -72,7 +95,7 @@
   $('#pwForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     if (await changePw($('#pwCur').value, $('#pwNew').value, $('#pwNew2').value, $('#pwNote'), $('#pwGo'))) {
-      $('#pwForm').reset(); me.mustChangePassword = false; toast('Password saved. Welcome!'); show('#vHome'); load();
+      $('#pwForm').reset(); me.mustChangePassword = false; toast('Password saved. Welcome!'); afterSignIn();
     }
   });
   $('#pwCancel').onclick = () => { show('#vHome'); };
@@ -326,6 +349,7 @@
   async function loadSR() { try { sr = await api('/api/staff/salesreport'); renderSR(); } catch (err) { if (err.status !== 401) $('#srBox').hidden = true; } }
   function renderSR() {
     $('#srBox').hidden = false;
+    $('#ptRepDot').hidden = !sr.current; // a report is open: dot on the Report tab
     const c = sr.current;
     if (!c) return renderSRStart();
     const qty = Object.fromEntries((c.items || []).map(i => [i.id, i.qty]));

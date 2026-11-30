@@ -51,15 +51,24 @@
 
 <!-- dashboard -->
 <main class="pt-wrap" id="vHome" hidden>
-  <section class="pt-hello">
+  <nav class="pt-nav" id="ptNav" aria-label="Portal sections">
+    <button type="button" data-go="today" aria-current="page"><i aria-hidden="true">⏱️</i>Today</button>
+    <button type="button" data-go="report" hidden><i aria-hidden="true">🧾</i>Report<b class="pt-dot" id="ptRepDot" hidden></b></button>
+    <button type="button" data-go="schedule"><i aria-hidden="true">🗓️</i>Schedule</button>
+    <button type="button" data-go="dtr"><i aria-hidden="true">📊</i>My DTR</button>
+    <button type="button" data-go="letters"><i aria-hidden="true">💌</i>Letter</button>
+    <button type="button" data-go="account"><i aria-hidden="true">👤</i>Account</button>
+  </nav>
+
+  <section class="pt-hello" data-pane="today">
     <div><p class="eyebrow" id="hDate">Today</p><h1 class="pt-h" id="hName">Hi!</h1></div>
     <div class="pt-clock" id="hClock" aria-live="off">--:--</div>
   </section>
 
-  <p class="pt-alert warn" id="hOff" hidden>Attendance isn't switched on yet. Your admin will tell you when to start timing in.</p>
-  <p class="pt-alert warn" id="hYesterday" hidden></p>
+  <p class="pt-alert warn" id="hOff" data-pane="today" hidden>Attendance isn't switched on yet. Your admin will tell you when to start timing in.</p>
+  <p class="pt-alert warn" id="hYesterday" data-pane="today" hidden></p>
 
-  <section class="box pt-today" id="hToday">
+  <section class="box pt-today" id="hToday" data-pane="today">
     <div class="pt-today-top"><h2>Today</h2><span class="att-chip" id="tChip">…</span></div>
     <button class="linkbtn pt-guide-btn" type="button" id="gdOpen">📘 How attendance works</button>
     <p class="hint" id="tSched"></p>
@@ -75,12 +84,12 @@
     <p class="hint-sm pt-loc-hint" id="locHint"></p>
   </section>
 
-  <section class="box sr-box" id="srBox" hidden>
+  <section class="box sr-box" id="srBox" data-pane="report" hidden>
     <div class="pt-row-head"><h2>🧾 Shift sales report</h2><span class="hint" id="srSaved"></span></div>
     <div id="srBody"></div>
   </section>
 
-  <section class="box pt-sched" id="sSched">
+  <section class="box pt-sched" id="sSched" data-pane="schedule">
     <div class="pt-row-head"><h2>My schedule</h2><div class="pt-tabs" role="tablist"><button type="button" data-sv="week" aria-pressed="true">This week</button><button type="button" data-sv="month" aria-pressed="false">This month</button></div></div>
     <p class="pt-alert info" id="sUpcoming" hidden></p>
     <div class="pt-shift" id="sCurrent"></div>
@@ -88,14 +97,14 @@
     <div class="pt-cal" id="sMonth" hidden></div>
   </section>
 
-  <section class="box">
+  <section class="box" id="mBox" data-pane="dtr">
     <div class="pt-row-head"><h2>My month</h2><input type="month" id="mPick" aria-label="Month"></div>
     <div class="pt-stats" id="mStats"></div>
     <div class="pt-dl"><span>Download my DTR:</span><a class="btn ghost sm" id="dlX" href="#" download>📊 Excel</a><a class="btn ghost sm" id="dlP" href="#" download>📄 PDF</a></div>
     <div class="pt-list" id="mList"></div>
   </section>
 
-  <section class="box lt-box" id="ltBox">
+  <section class="box lt-box" id="ltBox" data-pane="letters">
     <div class="pt-row-head"><h2>💌 Letter to the owner</h2></div>
     <p class="pt-alert info lt-who" id="ltWho">🔒 <b>Private.</b> Your coworkers and managers never see your letters. <b>Only the owner (admin) reads them, and the owner can see your name.</b></p>
     <form id="ltForm" novalidate>
@@ -111,7 +120,12 @@
     <details class="lt-mine" id="ltMineBox" hidden><summary>My letters (<span id="ltCount">0</span>)</summary><div id="ltMine"></div></details>
   </section>
 
-  <details class="box pt-more">
+  <section class="box pt-acct" data-pane="account">
+    <h2>👤 My account</h2>
+    <p class="pt-acct-who"><b id="acName"></b> <span class="hint" id="acUser"></span></p>
+    <button class="btn ghost sm" type="button" id="acGuide">📘 How attendance works</button>
+  </section>
+  <details class="box pt-more" data-pane="account" open>
     <summary>🔒 Change my password</summary>
     <form id="pw2Form" novalidate>
       <div class="field"><label for="p2Cur">Current password</label><input id="p2Cur" type="password" autocomplete="current-password" maxlength="100"></div>

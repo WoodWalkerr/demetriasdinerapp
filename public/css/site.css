@@ -1639,3 +1639,21 @@ body.sees-cost .field.cost-col{display:grid}
 .lt-part h4{margin:10px 0 2px;font-size:14px}
 .lt-card .row-btns{margin-top:10px;display:flex;flex-wrap:wrap;gap:8px}
 .lt-card .row-btns .btn{flex:0 0 auto;width:auto}
+
+/* employee portal tabs: a bottom bar on phones, a row under the header on bigger screens */
+.pane-off{display:none!important}
+.pt-nav{display:flex;gap:4px;padding:5px;border:1px solid var(--line);border-radius:16px;background:var(--card);position:sticky;top:72px;z-index:4}
+.pt-nav button{flex:1 1 0;min-width:0;position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 2px;border:0;border-radius:12px;background:none;color:var(--muted);font:600 12px/1.2 var(--body,inherit);cursor:pointer;white-space:nowrap}
+.pt-nav button i{font-style:normal;font-size:20px;line-height:1}
+.pt-nav button[aria-current=page]{background:color-mix(in srgb,var(--matcha) 14%,var(--card));color:var(--ink)}
+.pt-nav button[hidden]{display:none}
+.pt-nav button:focus-visible{outline:2px solid var(--matcha);outline-offset:1px}
+.pt-dot{position:absolute;top:6px;right:calc(50% - 18px);width:9px;height:9px;border-radius:50%;background:var(--hojicha)}
+.pt-dot[hidden]{display:none}
+.pt-acct h2{margin:0 0 6px}
+.pt-acct-who{margin:0 0 12px}
+@media (max-width:719px){
+  .pt-nav{position:fixed;left:0;right:0;bottom:0;top:auto;border:0;border-top:1px solid var(--line);border-radius:0;padding:4px 4px calc(4px + env(safe-area-inset-bottom,0px));box-shadow:0 -6px 18px rgb(0 0 0 / .06)}
+  .pt-nav button{font-size:11px;padding:7px 0}
+  #vHome{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
+}

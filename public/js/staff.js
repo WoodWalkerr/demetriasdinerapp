@@ -2232,6 +2232,7 @@
   $('#locRows').addEventListener('input', e => { const n = e.target.closest('[data-ln]'); if (n) locDraft[+n.dataset.ln].name = n.value; const r = e.target.closest('[data-lr]'); if (r) locDraft[+r.dataset.lr].restricted = r.checked; });
   $('#locRows').addEventListener('change', e => { const r = e.target.closest('[data-lr]'); if (r) locDraft[+r.dataset.lr].restricted = r.checked; });
   $('#locRows').addEventListener('click', e => { const x = e.target.closest('[data-lx]'); if (!x) return; locDraft.splice(+x.dataset.lx, 1); renderLocs(); });
+  $('#supLocs').addEventListener('click', () => setTimeout(() => $('#locBox').scrollIntoView({ behavior: 'smooth', block: 'start' }), 150));
   $('#locAdd').onclick = () => { locDraft.push({ name: '' }); renderLocs(); $(`[data-ln="${locDraft.length - 1}"]`).focus(); };
   $('#locSave').onclick = async () => {
     const gone = (settings.locations || []).filter(l => !locDraft.some(d => d.key === l.key));
