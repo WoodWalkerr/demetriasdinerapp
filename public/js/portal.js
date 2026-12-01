@@ -396,10 +396,11 @@
       <details class="sr-sec" open><summary><b>📦 Supplies</b> <span class="hint">(cups, lids, milk…)</span></summary>
         <div class="sr-sup"><span class="sr-sup-h">Item</span><span class="sr-sup-h">Start</span><span class="sr-sup-h">Received</span><span class="sr-sup-h">Left</span><span class="sr-sup-h">Used</span>
         ${sr.supplies.map(x => { const v = sup[x.id] || {}; return `<span data-sup="${esc(x.id)}"><b>${esc(x.name)}</b><small>${esc(x.unit)}</small></span>
-          <input type="number" min="0" step="any" inputmode="decimal" data-sk="start" data-sid="${esc(x.id)}" value="${v.start ?? ''}" aria-label="${esc(x.name)} at the start">
+          <input type="number" min="0" step="any" inputmode="decimal" data-sk="start" data-sid="${esc(x.id)}" value="${v.start ?? ''}" aria-label="${esc(x.name)} at the start"${v.locked ? ' readonly class="sr-locked" title="Already counted in the system. Ask an admin to change it."' : ''}>
           <input type="number" min="0" step="any" inputmode="decimal" data-sk="added" data-sid="${esc(x.id)}" value="${v.added || ''}" placeholder="0" aria-label="${esc(x.name)} received">
-          <input type="number" min="0" step="any" inputmode="decimal" data-sk="end" data-sid="${esc(x.id)}" value="${v.end ?? ''}" aria-label="${esc(x.name)} left now">
-          <b class="sr-used" data-used="${esc(x.id)}"></b>`; }).join('')}</div></details>
+          ${SR_CUPS[x.id] ? `<b class="sr-auto" data-autoleft="${esc(x.id)}" title="Worked out: start + received − cups for the drinks you sold">—</b>` : `<input type="number" min="0" step="any" inputmode="decimal" data-sk="end" data-sid="${esc(x.id)}" value="${v.end ?? ''}" aria-label="${esc(x.name)} left now">`}
+          <b class="sr-used" data-used="${esc(x.id)}"></b>`; }).join('')}</div>
+        <p class="hint sr-sup-hint">🔒 Start counts already in the system are locked. 🥤 Cups are worked out from the drinks you sold (16 / 18 / 22 oz), so you don't need to count them.</p></details>
       <label class="sr-note">Note <small class="hint">(anything your admin should know)</small><textarea id="srNote" rows="2" maxlength="500">${esc(c.note || '')}</textarea></label>
       <div class="sr-sum" id="srSum"></div>
       <div class="sr-btns"><button class="btn ghost" type="button" id="srSave">💾 Save</button><button class="btn" type="button" id="srSubmit">✅ Submit report</button></div>
@@ -422,15 +423,17 @@
   function srStartSupplies(loc) {
     $('#srStartSup').dataset.loc = loc;
     $('#srStartSup').innerHTML = `<span class="sr-sup-h">Supplies now</span><span class="sr-sup-h">Count</span>` + sr.supplies.map(x => `<span><b>${esc(x.name)}</b><small>${esc(x.unit)}</small></span>
-      <input type="number" min="0" step="any" inputmode="decimal" data-start="${esc(x.id)}" value="${x.stock[loc] ?? ''}" placeholder="count" aria-label="${esc(x.name)} now">`).join('');
+      <input type="number" min="0" step="any" inputmode="decimal" data-start="${esc(x.id)}" value="${x.stock[loc] ?? ''}" placeholder="count" aria-label="${esc(x.name)} now"${x.stock[loc] != null ? ' readonly class="sr-locked" title="Already counted in the system"' : ''}>`).join('')
+      + '<p class="hint sr-sup-hint">🔒 Already counted in the system (locked). Count only the empty ones.</p>';
   }
+  const SR_OZ = { 16: 'cup-16', 18: 'cup-18', 22: 'cup-22' }, SR_CUPS = { 'cup-16': 1, 'cup-18': 1, 'cup-22': 1 }; // cups by drink size
   function srForm() {
     return {
       id: sr.current.id,
       items: [...document.querySelectorAll('#srDrinks [data-d]')].map(r => ({ id: r.dataset.d, qty: +r.querySelector('[data-qty]').value || 0 })).filter(i => i.qty),
       gcash: $('#srGcash').value, maya: $('#srMaya').value, closingCash: $('#srClosing').value, note: $('#srNote').value,
       cashOuts: [...document.querySelectorAll('#srOuts .sr-out')].map(o => ({ category: o.querySelector('[data-oc]').value, amount: o.querySelector('[data-oa]').value, note: o.querySelector('[data-on]').value })).filter(o => o.amount !== ''),
-      supplies: sr.supplies.map(x => { const g = (k) => { const v = document.querySelector(`[data-sk="${k}"][data-sid="${x.id}"]`).value; return v === '' ? null : +v; }; return { id: x.id, start: g('start'), added: g('added') || 0, end: g('end') }; }),
+      supplies: sr.supplies.map(x => { const g = (k) => { const v = document.querySelector(`[data-sk="${k}"][data-sid="${x.id}"]`).value; return v === '' ? null : +v; }; return { id: x.id, start: g('start'), added: g('added') || 0, end: SR_CUPS[x.id] ? null : g('end') }; }),
     };
   }
   function srCalc() {
@@ -445,7 +448,13 @@
     $('#srSum').innerHTML = `<div><span>Sales (menu prices)</span><b>${pesoP(sales)}</b></div><div><span>GCash + Maya</span><b>${pesoP(ew)}</b></div>
       <div><span>Cash out</span><b>${pesoP(outs)}</b></div><div><span>Cash expected in the drawer</span><b>${pesoP(expected)}</b></div>
       ${diff == null ? '<div class="sr-wait"><span>Count the cash in the drawer to see if it balances</span></div>' : `<div class="sr-diff ${diff < 0 ? 'short' : diff > 0 ? 'over' : 'even'}"><span>${diff < 0 ? 'Short' : diff > 0 ? 'Over' : 'Balanced ✓'}</span><b>${diff ? pesoP(Math.abs(diff)) : ''}</b></div>`}`;
-    for (const x of f.supplies) { const el = document.querySelector(`[data-used="${x.id}"]`); if (el) el.textContent = x.start != null && x.end != null ? String(Math.round((x.start + x.added - x.end) * 100) / 100) : ''; }
+    const oz = Object.fromEntries(sr.drinks.map(d => [d.id, d.oz])), cupUse = {};
+    for (const i of f.items) { const c = SR_OZ[oz[i.id]]; if (c) cupUse[c] = (cupUse[c] || 0) + i.qty; }
+    for (const x of f.supplies) {
+      const el = document.querySelector(`[data-used="${x.id}"]`);
+      if (SR_CUPS[x.id]) { const u = cupUse[x.id] || 0, left = document.querySelector(`[data-autoleft="${x.id}"]`); if (el) el.textContent = String(u); if (left) { const l = x.start == null ? null : x.start + x.added - u; left.textContent = l == null ? '—' : String(l); left.classList.toggle('bad', l != null && l < 0); } continue; }
+      if (el) el.textContent = x.start != null && x.end != null ? String(Math.round((x.start + x.added - x.end) * 100) / 100) : '';
+    }
   }
   async function srSave(submit = false) {
     if (srBusy) return; srBusy = true; clearTimeout(srTimer);

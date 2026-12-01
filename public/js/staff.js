@@ -183,6 +183,7 @@
     $$('.tabs a').forEach(a => { a.hidden = !!a.dataset.perm && !can(a.dataset.perm); });
     $$('[data-admin]').forEach(el => { el.hidden = d.user.role !== 'admin'; }); // letters + locations: admins only
     if (d.user.role === 'admin') loadLetters(true);
+    if (can('sales')) { checkSRPending(true); clearInterval(srPoll); srPoll = setInterval(() => { if (!document.hidden) checkSRPending(); }, 60000); }
     $$('[data-perm-box]').forEach(el => { el.hidden = !can(el.dataset.permBox); });
     $$('[data-perm-opt]').forEach(o => { o.hidden = o.disabled = !can(o.dataset.permOpt); });
     updateShiftUi();
@@ -250,16 +251,32 @@
   $$('[data-theme-set]').forEach(b => b.onclick = () => setTheme(b.dataset.themeSet));
 
   // ===================================================================== tabs
-  const TABS = ['board', 'pos', 'orders', 'shift', 'products', 'sales', 'finance', 'settings', 'users', 'activity', 'attendance', 'schedules', 'payroll', 'letters'];
+  const TABS = ['board', 'pos', 'orders', 'shift', 'products', 'sales', 'finance', 'settings', 'users', 'activity', 'attendance', 'schedules', 'payroll', 'letters', 'reports'];
   function route() {
     let tab = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'board';
     const link = $(`.tabs a[data-tab="${tab}"]`);
     if (link?.hidden) tab = $$('.tabs a').find(a => !a.hidden)?.dataset.tab || 'board'; // first tab this person may use
     TABS.forEach(t => { $('#view-' + t).hidden = t !== tab; });
     $$('.tabs a').forEach(a => a.dataset.tab === tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
-    ({ orders: loadHistory, shift: () => { loadShift(); loadCashSum(); loadSRS(); }, sales: () => { loadDashboard(); loadReport(); loadRep(); loadLocSales(); }, finance: () => { loadFinance(); loadExr(); }, products: renderProducts, users: loadUsers, settings: () => { renderSettings(); loadCodes(); loadDeals(); }, pos: renderPosMenu, activity: loadActivity, letters: () => loadLetters(), attendance: loadAttendance, schedules: () => loadSchedules(), payroll: () => { loadPayroll(pyPeriod); loadPyHist(); } }[tab] || (() => {}))();
+    ({ orders: loadHistory, shift: () => { loadShift(); loadCashSum(); }, reports: () => { loadSRS(); checkSRPending(); }, sales: () => { loadDashboard(); loadReport(); loadRep(); loadLocSales(); }, finance: () => { loadFinance(); loadExr(); }, products: renderProducts, users: loadUsers, settings: () => { renderSettings(); loadCodes(); loadDeals(); }, pos: renderPosMenu, activity: loadActivity, letters: () => loadLetters(), attendance: loadAttendance, schedules: () => loadSchedules(), payroll: () => { loadPayroll(pyPeriod); loadPyHist(); } }[tab] || (() => {}))();
   }
   window.addEventListener('hashchange', route);
+
+  // ===================================================================== SHIFT REPORTS: badge + pop-up for new submissions
+  let srPoll = null, srSeen = null;
+  async function checkSRPending(first) {
+    if (!me || !can('sales')) return;
+    try {
+      const p = await api('/api/staff/salesreport?pending=1');
+      $('#srBadge').hidden = !p.pending; $('#srBadge').textContent = p.pending;
+      const ids = new Set(p.latest.map(x => x.id));
+      if (srSeen && !first) { const fresh = p.latest.filter(x => !srSeen.has(x.id)); if (fresh.length) {
+        const x = fresh[0]; toast(`🧾 New shift report: ${x.staff} · ${x.location}${fresh.length > 1 ? ` (+${fresh.length - 1} more)` : ''}. See the Reports tab.`);
+        if (!$('#view-reports').hidden) loadSRS(); } }
+      srSeen = ids;
+    } catch {}
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkSRPending(); });
 
   // ===================================================================== LETTERS (admin only)
   // Employees write them in /portal; coworkers and managers never see them. Nothing here goes into the Activity log.
@@ -1618,7 +1635,7 @@
   }
   $('#srsRows').addEventListener('click', async e => { const tr = e.target.closest('[data-srs]'); if (!tr) return; try { showSRS(await api(`/api/staff/salesreport?id=${encodeURIComponent(tr.dataset.srs)}`)); } catch (err) { fail(err); } });
   $('#srsClose').onclick = () => $('#srsDlg').close();
-  const srsAct = async (action, msg) => { try { showSRS(await api('/api/staff/salesreport', { method: 'POST', body: { action, id: srsCur.id } })); toast(msg); loadSRS(); } catch (err) { $('#srsNote').textContent = err.message; $('#srsNote').classList.add('err'); } };
+  const srsAct = async (action, msg) => { try { showSRS(await api('/api/staff/salesreport', { method: 'POST', body: { action, id: srsCur.id } })); toast(msg); loadSRS(); checkSRPending(); } catch (err) { $('#srsNote').textContent = err.message; $('#srsNote').classList.add('err'); } };
   $('#srsReview').onclick = () => srsAct('review', 'Marked reviewed');
   $('#srsReopen').onclick = () => { if (confirm('Reopen this report so the employee can fix it? Its supply counts are taken back until they submit again.')) srsAct('reopen', 'Reopened'); };
 
@@ -1646,7 +1663,7 @@
       let r_id = '';
       const rows = l.summary.map(r => { r_id = r.cupId; const low = C.ledger.endIsNow && !r.reusable && C.lowAt?.[r.cupId] != null && r.end <= C.lowAt[r.cupId];
         return `<tr><td><button type="button" class="ce-n ce-cup" data-ce="${esc(l.key)}|${esc(r.cupId)}|" title="All entries for this cup"><b>${cupIcon(r)} ${esc(r.cup)}</b></button></td><td class="num">${r.start}</td>${used.map(([k]) => `<td class="num">${k === 'sold' && r.reusable ? (r.served ? ce('sold', `<small class="muted">${r.served} served</small>`, 1) : '<span class="muted">·</span>') : ce(k, cupNum(k, r[k]), r[k])}</td>`).join('')}<td class="num cl-end"><b class="${low ? 'bad' : ''}">${r.end}</b>${low ? ' <small class="bad">low</small>' : ''}</td></tr>`; }).join('');
-      const counts = (d) => d.reports.map(p => `<span class="cl-rep">🧾 ${esc(p.staff)}${p.status === 'open' ? ' <small class="muted">(still open)</small>' : ''}: ${Object.entries(p.counts).map(([k, v]) => `${k === 'glass' ? 'glass' : k.replace('cup-', '') + ' oz'} ${v.start ?? '?'} → ${v.end ?? '…'}`).join(' · ') || 'no cup counts'}</span>`).join('');
+      const counts = (d) => d.reports.map(p => `<span class="cl-rep">🧾 ${esc(p.staff)}${p.status === 'open' ? ' <small class="muted">(still open)</small>' : ''}: ${Object.entries(p.counts).filter(([, v]) => !v.auto || v.used || v.start != null).map(([k, v]) => `${k === 'glass' ? 'glass' : k.replace('cup-', '') + ' oz'} ${v.auto && v.start == null ? `${v.used} used (no start count)` : `${v.start ?? '?'} → ${v.end ?? '…'}${v.auto ? ` (${v.used} used)` : ''}`}`).join(' · ') || 'no cup counts'}</span>`).join('');
       const daysWithReports = l.days.filter(d => d.reports.length);
       if (!used.length && !daysWithReports.length && l.summary.every(r => !r.start && !r.end)) return `<section class="cl-card cl-empty"><div class="cl-head"><h4>📍 ${esc(l.name)}</h4><small class="hint">No cups here yet. Move some in or count them in Supplies below.</small></div></section>`;
       return `<section class="cl-card"><div class="cl-head"><h4>📍 ${esc(l.name)}${l.removed ? ' <small class="muted">(removed)</small>' : ''}</h4><small class="hint">${oneDay ? '' : 'Whole period · '}Start ${esc(aDate(cupR.get().from))} → ${C.ledger.endIsNow ? 'now' : esc(aDate(cupR.get().to))}</small></div>

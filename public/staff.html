@@ -44,6 +44,7 @@
         <a href="#pos" data-tab="pos" data-perm="pos">POS</a>
         <a href="#orders" data-tab="orders" data-perm="pos">Orders</a>
         <a href="#shift" data-tab="shift">Shift</a>
+        <a href="#reports" data-tab="reports" data-perm="sales">Reports <b class="badge" id="srBadge" hidden>0</b></a>
         <a href="#products" data-tab="products" data-perm="pos">Products</a>
         <a href="#sales" data-tab="sales" data-perm="sales">Dashboard <b class="badge" id="achBadge" hidden>★</b></a>
         <a href="#finance" data-tab="finance" data-perm="finance">Finance</a>
@@ -218,12 +219,7 @@
       </div>
       <div class="box" style="margin-top:16px"><h3 id="recentTitle">Recent shifts</h3>
         <div class="table-wrap"><table class="otable"><thead><tr><th>Staff</th><th>Opened</th><th>Closed</th><th class="num">Opening</th><th class="num">Expected</th><th class="num">Counted</th><th class="num">Over / short</th><th></th></tr></thead><tbody id="shiftRows"></tbody></table></div>
-      <div class="box srs-box" data-perm-box="sales" style="margin-top:16px">
-        <div class="view-head" style="margin:0"><div><h3>🧾 Shift sales reports</h3><p class="hint">What each person sold at the pop-up, New Road or the store: drinks, cash, GCash, cash out, supplies. Submitted from the employee portal.</p></div></div>
-        <div class="rng" id="srsRange"><div class="chips rng-q" role="group" aria-label="Quick dates"><button type="button" data-rq="today" aria-pressed="false">Today</button><button type="button" data-rq="yesterday" aria-pressed="false">Yesterday</button><button type="button" data-rq="week" aria-pressed="false">This week</button><button type="button" data-rq="month" aria-pressed="false">This month</button><button type="button" data-rq="lastmonth" aria-pressed="false">Last month</button></div><div class="rng-d"><label>From<input type="date" data-rf="from"></label><label>To<input type="date" data-rf="to"></label></div></div>
-        <div class="row-btns srs-tools"><label class="srs-loc">Location <select id="srsLoc"><option value="">All</option></select></label><a class="btn sm" id="srsXlsx" href="#">⬇ Excel</a><a class="btn ghost sm" id="srsPdf" href="#" target="_blank" rel="noopener">⬇ PDF</a><span class="hint" id="srsSum"></span></div>
-        <div class="table-wrap"><table class="otable srs-table"><thead><tr><th>Date</th><th>Location</th><th>Staff</th><th class="num">Drinks</th><th class="num">Sales</th><th class="num">Cash out</th><th class="num">GCash + Maya</th><th class="num">Collected</th><th class="num">Over / short</th><th>Status</th></tr></thead><tbody id="srsRows"></tbody></table></div>
-      </div>
+
       <div class="box cs-box" data-perm-box="sales" style="margin-top:16px">
         <div class="view-head" style="margin:0"><div><h3>📊 Daily cash summary</h3><p class="hint">Opening cash, sales by payment, cash in / out, expected vs counted cash, over / short, per day.</p></div></div>
         <div class="rng" id="csRange"><div class="chips rng-q" role="group" aria-label="Quick dates"><button type="button" data-rq="today" aria-pressed="false">Today</button><button type="button" data-rq="yesterday" aria-pressed="false">Yesterday</button><button type="button" data-rq="week" aria-pressed="false">This week</button><button type="button" data-rq="month" aria-pressed="false">This month</button><button type="button" data-rq="lastmonth" aria-pressed="false">Last month</button></div><div class="rng-d"><label>From<input type="date" data-rf="from"></label><label>To<input type="date" data-rf="to"></label></div></div>
@@ -790,6 +786,18 @@
   </section>
 
   <!-- ACTIVITY LOG -->
+  <section class="view" id="view-reports" aria-label="Shift sales reports" hidden>
+    <div class="wrap">
+      <div class="view-head"><div><h1>🧾 Shift reports</h1><p class="hint">Shift sales reports employees submit from their portal (pop-up, New Road, store). New ones show a badge on this tab until you mark them reviewed.</p></div></div>
+      <div class="box srs-box">
+        <div class="view-head" style="margin:0"><div><h3>🧾 Shift sales reports</h3><p class="hint">What each person sold at the pop-up, New Road or the store: drinks, cash, GCash, cash out, supplies. Submitted from the employee portal.</p></div></div>
+        <div class="rng" id="srsRange"><div class="chips rng-q" role="group" aria-label="Quick dates"><button type="button" data-rq="today" aria-pressed="false">Today</button><button type="button" data-rq="yesterday" aria-pressed="false">Yesterday</button><button type="button" data-rq="week" aria-pressed="false">This week</button><button type="button" data-rq="month" aria-pressed="false">This month</button><button type="button" data-rq="lastmonth" aria-pressed="false">Last month</button></div><div class="rng-d"><label>From<input type="date" data-rf="from"></label><label>To<input type="date" data-rf="to"></label></div></div>
+        <div class="row-btns srs-tools"><label class="srs-loc">Location <select id="srsLoc"><option value="">All</option></select></label><a class="btn sm" id="srsXlsx" href="#">⬇ Excel</a><a class="btn ghost sm" id="srsPdf" href="#" target="_blank" rel="noopener">⬇ PDF</a><span class="hint" id="srsSum"></span></div>
+        <div class="table-wrap"><table class="otable srs-table"><thead><tr><th>Date</th><th>Location</th><th>Staff</th><th class="num">Drinks</th><th class="num">Sales</th><th class="num">Cash out</th><th class="num">GCash + Maya</th><th class="num">Collected</th><th class="num">Over / short</th><th>Status</th></tr></thead><tbody id="srsRows"></tbody></table></div>
+      </div>
+    </div>
+  </section>
+
   <section class="view" id="view-letters" aria-label="Letters from employees" hidden>
     <div class="wrap">
       <div class="view-head"><div><h1>💌 Letters</h1><p class="hint">What your employees like and don't like about you, the shop and their coworkers. Only admins see this page, with the writer's name. Employees are told their coworkers and managers never see their letters.</p></div>
