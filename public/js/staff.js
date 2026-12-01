@@ -1642,8 +1642,10 @@
     const endLabel = C.ledger.endIsNow ? 'End (now)' : 'End';
     $('#cupView').innerHTML = LG.filter(l => cupLoc === 'all' || l.key === cupLoc).map(l => {
       const used = CUP_COLS.filter(([k]) => l.summary.some(r => r[k] || (k === 'sold' && r.served)));   // only the columns with something in them
-      const rows = l.summary.map(r => { const low = C.ledger.endIsNow && !r.reusable && C.lowAt?.[r.cupId] != null && r.end <= C.lowAt[r.cupId];
-        return `<tr><td><b>${cupIcon(r)} ${esc(r.cup)}</b></td><td class="num">${r.start}</td>${used.map(([k]) => `<td class="num">${k === 'sold' && r.reusable ? (r.served ? `<small class="muted">${r.served} served</small>` : '<span class="muted">·</span>') : cupNum(k, r[k])}</td>`).join('')}<td class="num cl-end"><b class="${low ? 'bad' : ''}">${r.end}</b>${low ? ' <small class="bad">low</small>' : ''}</td></tr>`; }).join('');
+      const ce = (k, inner, v) => (v ? `<button type="button" class="ce-n" data-ce="${esc(l.key)}|${esc(r_id)}|${k}" title="See the entries">${inner}</button>` : inner);
+      let r_id = '';
+      const rows = l.summary.map(r => { r_id = r.cupId; const low = C.ledger.endIsNow && !r.reusable && C.lowAt?.[r.cupId] != null && r.end <= C.lowAt[r.cupId];
+        return `<tr><td><button type="button" class="ce-n ce-cup" data-ce="${esc(l.key)}|${esc(r.cupId)}|" title="All entries for this cup"><b>${cupIcon(r)} ${esc(r.cup)}</b></button></td><td class="num">${r.start}</td>${used.map(([k]) => `<td class="num">${k === 'sold' && r.reusable ? (r.served ? ce('sold', `<small class="muted">${r.served} served</small>`, 1) : '<span class="muted">·</span>') : ce(k, cupNum(k, r[k]), r[k])}</td>`).join('')}<td class="num cl-end"><b class="${low ? 'bad' : ''}">${r.end}</b>${low ? ' <small class="bad">low</small>' : ''}</td></tr>`; }).join('');
       const counts = (d) => d.reports.map(p => `<span class="cl-rep">🧾 ${esc(p.staff)}${p.status === 'open' ? ' <small class="muted">(still open)</small>' : ''}: ${Object.entries(p.counts).map(([k, v]) => `${k === 'glass' ? 'glass' : k.replace('cup-', '') + ' oz'} ${v.start ?? '?'} → ${v.end ?? '…'}`).join(' · ') || 'no cup counts'}</span>`).join('');
       const daysWithReports = l.days.filter(d => d.reports.length);
       if (!used.length && !daysWithReports.length && l.summary.every(r => !r.start && !r.end)) return `<section class="cl-card cl-empty"><div class="cl-head"><h4>📍 ${esc(l.name)}</h4><small class="hint">No cups here yet. Move some in or count them in Supplies below.</small></div></section>`;
@@ -1656,6 +1658,36 @@
       </section>`; }).join('') || '<p class="empty">No locations to show.</p>';
   }
   $('#cupLocs').addEventListener('click', e => { const b = e.target.closest('[data-cl]'); if (!b) return; cupLoc = b.dataset.cl; renderCups(); });
+  // ---- the entries behind a number (admins can correct them)
+  let ceQ = null;
+  $('#cupView').addEventListener('click', e => { const b = e.target.closest('[data-ce]'); if (!b) return; const [location, id, col] = b.dataset.ce.split('|'); ceQ = { location, id, col }; loadEntries(); $('#ceDlg').showModal(); });
+  $('#ceClose').onclick = () => $('#ceDlg').close();
+  async function loadEntries() {
+    const q = ceQ, cupName = cupData?.ledger.locations.flatMap(l => l.summary).find(r => r.cupId === q.id)?.cup || q.id;
+    $('#ceList').innerHTML = '<p class="hint">Loading…</p>';
+    try {
+      const E = await api(`/api/staff/supplies?entries=1&id=${encodeURIComponent(q.id)}&location=${encodeURIComponent(q.location)}&${cupR.qs()}${q.col ? `&col=${q.col}` : ''}`);
+      $('#ceTitle').textContent = `${cupName} · ${E.colLabel || 'All entries'}`;
+      $('#ceSub').textContent = `${E.location} · ${cupR.label()}${E.admin ? ' · Fixing an entry adds a correction, so the history and daily start/end counts stay right.' : ''}`;
+      $('#ceList').innerHTML = E.entries.length ? `<div class="ce-list">${E.entries.map(x => `<div class="ce-row ${x.fixOf ? 'ce-fix' : ''}" data-eid="${x.id}">
+          <div class="ce-top"><b class="${x.qty < 0 ? 'bad' : 'ok-t'}">${x.qty > 0 ? '+' : ''}${x.qty}</b> <span>${esc(x.colLabel)}</span>${x.fixedBy ? ` <small class="warn-t">corrected → counts as ${x.effective > 0 ? '+' : ''}${x.effective}</small>` : ''}<small class="hint ce-when">${esc(new Date(x.at).toLocaleString('en-PH', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}</small></div>
+          <div class="ce-meta"><small>${esc(x.source)}${x.by ? ` · by ${esc(x.by)}` : ''}${x.after != null ? ` · ${x.after} after` : ''}</small>${x.reason ? `<small class="hint">“${esc(x.reason)}”</small>` : ''}</div>
+          ${x.canFix ? `<div class="ce-acts">${['count', 'start-count'].includes(x.kind) ? '' : '<button type="button" class="btn ghost sm" data-cefix="change">Correct the amount</button>'}${x.effective ? '<button type="button" class="btn ghost sm danger" data-cefix="undo">Undo</button>' : ''}</div>` : ''}
+        </div>`).join('')}</div>` : '<p class="empty">Nothing in these dates.</p>';
+    } catch (err) { $('#ceList').innerHTML = `<p class="note err">${esc(err.message)}</p>`; }
+  }
+  $('#ceList').addEventListener('click', e => {
+    const b = e.target.closest('[data-cefix]'); if (!b) return; const row = b.closest('[data-eid]'), undo = b.dataset.cefix === 'undo';
+    row.querySelector('.ce-acts').innerHTML = `<form class="ce-form" data-undo="${undo ? 1 : ''}">${undo ? '' : '<input type="number" min="0" step="any" inputmode="decimal" placeholder="correct amount" required aria-label="Correct amount">'}
+      <input maxlength="120" placeholder="${undo ? 'why undo it?' : 'why? e.g. delivery was 40'}" required aria-label="Reason"><button class="btn sm" type="submit">${undo ? 'Undo entry' : 'Save'}</button><button class="linkbtn" type="button" data-cecancel>Cancel</button></form>`;
+    row.querySelector('.ce-form input').focus();
+  });
+  $('#ceList').addEventListener('submit', async e => {
+    e.preventDefault(); const f = e.target, row = f.closest('[data-eid]'), ins = [...f.querySelectorAll('input')];
+    const body = f.dataset.undo ? { logId: +row.dataset.eid, undo: true, reason: ins[0].value } : { logId: +row.dataset.eid, qty: ins[0].value, reason: ins[1].value };
+    try { await api('/api/staff/supplies', { method: 'POST', body: { fix: body } }); toast('Corrected'); await loadEntries(); loadCups(); if (typeof loadSupplies === 'function') loadSupplies(); } catch (err) { fail(err); }
+  });
+  $('#ceList').addEventListener('click', e => { if (e.target.closest('[data-cecancel]')) loadEntries(); });
 
   // ---- sales by location (Dashboard)
   const lsR = rangeBox($('#lsRange'), () => loadLocSales(), 'month');
@@ -1771,17 +1803,20 @@
     renderCats();
     const q = $('#pq').value.trim().toLowerCase(), c = $('#pcat').value, low = $('#plow').checked, nocost = $('#pnocost').checked;
     const ep = can('edit_prices'), inv = can('inventory'), sc = !!catalog.seesCost;
+    $('#phideSO').checked = !!catalog.hideSoldOut;
     $('#prodRows').innerHTML = catalog.products.filter(p => (!c || p.cat === c) && (!q || p.name.toLowerCase().includes(q)) && (!low || p.soldOut || (p.stock != null && p.stock <= p.lowStock)) && (!nocost || p.cost == null)).map(p => `
       <tr data-pid="${esc(p.id)}" class="${p.soldOut ? 'is-out' : p.stock != null && p.stock <= p.lowStock ? 'is-low' : ''}">
         <td class="ph-cell">${p.img ? `<img src="${esc(p.img)}" alt="" loading="lazy" width="56" height="42">` : '<span class="ph-none" aria-hidden="true">📷</span>'}${ep ? `<label class="linkbtn ph-up">${p.img ? 'Change' : 'Add photo'}<input type="file" accept="image/*" data-photo hidden></label>${p.img ? '<button type="button" class="linkbtn bad" data-photo-rm>Remove</button>' : ''}` : ''}</td>
-        <td>${ep ? `<input class="cell" data-f="name" value="${esc(p.name)}" maxlength="60" aria-label="Name">` : esc(p.name)}</td>
+        <td>${ep ? `<input class="cell" data-f="name" value="${esc(p.name)}" maxlength="60" aria-label="Name">` : esc(p.name)}${comboTag(p)}${ep ? `<button type="button" class="linkbtn combo-btn" data-combo>${p.components?.length ? 'Edit combo' : '+ Make it a combo'}</button>` : ''}</td>
         <td>${ep ? `<select class="cell" data-f="cat" aria-label="Category">${Object.entries(cats).map(([k, v]) => `<option value="${k}" ${k === p.cat ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select>` : esc(cats[p.cat] || p.cat)}</td>
         <td class="num">${ep ? `<input class="cell num" data-f="price" type="number" min="0" step="0.01" value="${p.price == null ? '' : p.price / 100}" placeholder="—" aria-label="Price">` : p.price == null ? '—' : money(p.price)}</td>
         ${sc ? `<td class="num">${ep ? `<input class="cell num" data-f="cost" type="number" min="0" step="0.01" value="${p.cost == null ? '' : p.cost / 100}" placeholder="set cost" aria-label="Cost">` : p.cost == null ? '—' : money(p.cost)}</td>
         <td class="num">${p.margin ? `<b class="${p.margin.pct < 50 ? 'warn-t' : 'ok'}">${money(p.margin.profit)}</b> <small class="hint">${p.margin.pct}%</small>` : `<small class="hint">${p.price == null ? 'no price' : 'no cost'}</small>`}</td>` : ''}
-        <td>${inv ? `<label class="switchrow sm"><input type="checkbox" class="toggle" data-f="available" ${p.available ? 'checked' : ''}> ${p.available ? 'On' : 'Sold out'}</label>` : p.available ? 'On' : 'Sold out'}</td>
+        <td>${inv ? `<label class="switchrow sm"><input type="checkbox" class="toggle" data-f="available" ${p.available ? 'checked' : ''}> ${p.available ? 'On' : 'Sold out'}</label>` : p.available ? 'On' : 'Sold out'}
+          ${inv ? `<label class="switchrow sm on-web" title="Show this product on the website"><input type="checkbox" class="toggle" data-f="online" ${p.hidden ? '' : 'checked'}> ${p.hidden ? '🙈 Hidden online' : '🌐 Online'}</label>` : p.hidden ? '<small class="hint">🙈 Hidden online</small>' : ''}</td>
         <td class="num"><b class="inv-sold">${invSold ? (invSold[p.id] || 0) : '…'}</b></td>
-        <td>${p.stock == null ? `<span class="hint">Not tracked</span>${inv ? ' <button type="button" class="linkbtn" data-stock="track">Track</button>' : ''}`
+        <td>${p.components?.length && p.stock == null ? `<span class="hint">Uses its parts' stock${p.comboLeft != null ? ` · enough for <b class="${p.comboLeft <= 0 ? 'bad' : p.comboLeft <= p.lowStock ? 'warn-t' : ''}">${p.comboLeft}</b>` : ''}</span>`
+          : p.stock == null ? `<span class="hint">Not tracked</span>${inv ? ' <button type="button" class="linkbtn" data-stock="track">Track</button>' : ''}`
           : `<b class="${p.stock <= 0 ? 'bad' : p.stock <= p.lowStock ? 'warn-t' : ''}">${p.stock}</b>${inv ? ` <span class="stock-btns"><button type="button" data-stock="add">+ Add</button><button type="button" data-stock="remove">− Remove</button><button type="button" data-stock="set">Count</button><button type="button" class="linkbtn" data-stock="untrack">Stop tracking</button></span>` : ''}`}</td>
         <td class="num">${inv && p.stock != null ? `<input class="cell num sm" data-f="lowStock" type="number" min="0" value="${p.lowStock}" aria-label="Low stock alert">` : p.stock != null ? p.lowStock : ''}</td>
         <td>${ep ? '<button type="button" class="linkbtn bad" data-del-p>Delete</button>' : ''}</td>
@@ -1817,12 +1852,43 @@
       return;
     }
     const tr = e.target.closest('[data-pid]'), f = e.target.dataset.f; if (!tr || !f) return;
+    if (f === 'online') { try { await api('/api/staff/products', { method: 'PUT', body: { id: tr.dataset.pid, hidden: !e.target.checked } }); toast(e.target.checked ? 'Shown on the website' : 'Hidden from the website (still on the POS)'); await loadCatalog(); } catch (err) { fail(err); loadCatalog(); } return; }
     const val = f === 'available' ? e.target.checked : e.target.value;
     try { await api('/api/staff/products', { method: 'PUT', body: { id: tr.dataset.pid, [f]: (f === 'price' || f === 'cost') && val === '' ? null : val } }); toast('Saved'); await loadCatalog(); } catch (err) { fail(err); loadCatalog(); }
   });
   let stockReq = null;
+  // ---- website: hide sold-out items automatically
+  $('#phideSO').addEventListener('change', async e => { try { await api('/api/staff/products', { method: 'PUT', body: { hideSoldOut: e.target.checked } }); catalog.hideSoldOut = e.target.checked; toast(e.target.checked ? 'Sold-out items are hidden from the website' : 'Sold-out items show on the website as sold out'); } catch (err) { fail(err); e.target.checked = !e.target.checked; } });
+  // ---- combos: a product that uses other products' stock
+  function comboTag(p) {
+    if (!p.components?.length) return '';
+    const name = (id) => catalog.products.find(x => x.id === id)?.name || id;
+    return `<small class="combo-tag ${p.comboOut ? 'bad' : ''}">🍟 Combo: ${p.components.map(c => `${c.qty}× ${esc(name(c.id))}`).join(' + ')}${p.comboOut ? ' · a part is sold out' : ''}</small>`;
+  }
+  let cbFor = null;
+  const cbRow = (c = {}) => `<div class="cb-row"><select data-cbid aria-label="Product"><option value="">Choose a product…</option>${catalog.products.filter(x => x.id !== cbFor && !x.components?.length).map(x => `<option value="${esc(x.id)}" ${x.id === c.id ? 'selected' : ''}>${esc(x.name)}${x.stock != null ? ` (${x.stock} in stock)` : ''}</option>`).join('')}</select>
+    <label>× <input type="number" min="1" max="10" step="1" data-cbq value="${c.qty || 1}" aria-label="How many"></label><button type="button" class="x sm" data-cbrm aria-label="Remove">×</button></div>`;
+  function openCombo(pid) {
+    cbFor = pid; const p = catalog.products.find(x => x.id === pid);
+    $('#cbTitle').textContent = `🍟 ${p.name}`; $('#cbNote').textContent = ''; $('#cbNote').classList.remove('err');
+    $('#cbRows').innerHTML = (p.components?.length ? p.components : [{}, {}]).map(cbRow).join('');
+    $('#comboDlg').showModal();
+  }
+  $('#cbAdd').onclick = () => { if ($$('#cbRows .cb-row').length < 6) $('#cbRows').insertAdjacentHTML('beforeend', cbRow()); };
+  $('#cbRows').addEventListener('click', e => { const x = e.target.closest('[data-cbrm]'); if (x) x.closest('.cb-row').remove(); });
+  $('#cbClose').onclick = () => $('#comboDlg').close();
+  const saveCombo = async (components) => {
+    try { await api('/api/staff/products', { method: 'PUT', body: { id: cbFor, components } }); $('#comboDlg').close(); toast(components.length ? 'Combo saved: its parts\' stock goes down when it sells' : 'No longer a combo'); loadCatalog(); }
+    catch (err) { $('#cbNote').textContent = err.message; $('#cbNote').classList.add('err'); }
+  };
+  $('#cbClear').onclick = () => saveCombo([]);
+  $('#comboForm').addEventListener('submit', e => { e.preventDefault();
+    const list = $$('#cbRows .cb-row').map(r => ({ id: r.querySelector('[data-cbid]').value, qty: +r.querySelector('[data-cbq]').value })).filter(c => c.id);
+    if (!list.length) { $('#cbNote').textContent = 'Choose at least one product, or tap "Not a combo".'; $('#cbNote').classList.add('err'); return; }
+    saveCombo(list); });
   $('#prodRows').addEventListener('click', async e => {
     const tr = e.target.closest('[data-pid]'); if (!tr) return;
+    if (e.target.closest('[data-combo]')) { openCombo(tr.dataset.pid); return; }
     if (e.target.closest('[data-photo-rm]')) {
       if (!confirm('Remove this photo? The drawing is shown instead.')) return;
       try { await api('/api/staff/products', { method: 'PUT', body: { id: tr.dataset.pid, photo: '' } }); toast('Photo removed'); loadCatalog(); } catch (err) { fail(err); }

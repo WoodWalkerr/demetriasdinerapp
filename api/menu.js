@@ -4,7 +4,7 @@ import { getStaff } from '../lib/auth.js';
 import { CURRENCY, catObject } from '../lib/menu.js';
 import { byCategory } from '../lib/staff/catalog.js';
 import { ensureSchema, sql, batch, settingsQuery, versionQuery, shapeSettings, qrReady, deliveryReady } from '../lib/db.js';
-import { productsQuery, addonsQuery, publicProduct, publicAddon, publicPromo } from '../lib/pricing.js';
+import { productsQuery, addonsQuery, publicProduct, publicAddon, publicPromo, isSoldOut } from '../lib/pricing.js';
 import { openState, upcomingWindows, TZ } from '../lib/time.js';
 import { paymongoConfigured } from '../lib/paymongo.js';
 import { popupCodes, popupQuery } from '../lib/promocodes.js';
@@ -90,7 +90,7 @@ export default route(['GET'], async (req, res) => {
     loyalty: publicLoyalty(s.loyalty), // stamp card rules (no customer data)
     newsletter: publicNews(s.newsletter), // sign-up pop-up text (the welcome code is only given after signing up)
     upsell,                             // "Add something?" cart suggestions
-    items: byCategory(products, s.categories).map(publicProduct), // in your category order (Staff → Products → Categories)
+    items: byCategory(products, s.categories).filter((p) => !p.hidden && !(s.hideSoldOut && isSoldOut(p))).map(publicProduct), // in your category order; hidden / sold-out-when-hiding left out
     addons: addons.filter((a) => a.active).map(publicAddon),
   });
 });

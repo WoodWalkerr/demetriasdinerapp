@@ -246,6 +246,7 @@
           <div class="field"><label for="pcat">Category</label><select id="pcat"></select></div>
           <label class="switchrow" for="plow"><input type="checkbox" class="toggle" id="plow"> Low / out of stock only</label>
           <label class="switchrow cost-col" for="pnocost"><input type="checkbox" class="toggle" id="pnocost"> Missing cost only</label>
+          <label class="switchrow" for="phideSO" data-perm-box="inventory" title="Sold-out items disappear from the website instead of showing greyed out"><input type="checkbox" class="toggle" id="phideSO"> 🌐 Hide sold-out items from the website</label>
         </div>
         <div class="box inv-bar" id="invBar">
           <div class="inv-head"><h3>📦 Sold &amp; stock left</h3><span class="hint" id="invSum"></span></div>
@@ -1042,6 +1043,25 @@
 <div class="chart-tip" id="tip" hidden></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="/js/printer.js" defer></script>
+
+<dialog id="comboDlg" aria-labelledby="cbTitle">
+  <form class="dlg" id="comboForm" novalidate>
+    <div class="qr-head"><h3 id="cbTitle">🍟 Combo</h3><button class="x" type="button" id="cbClose" aria-label="Close">×</button></div>
+    <p class="hint">When this product is sold, the stock of the products below goes down too (and comes back if the order is cancelled). It shows <b>sold out</b> as soon as any of them runs out.</p>
+    <div id="cbRows" class="cb-rows"></div>
+    <button type="button" class="linkbtn" id="cbAdd">+ Add a product</button>
+    <div class="row-btns cb-btns"><button class="btn ghost sm" type="button" id="cbClear">Not a combo</button><button class="btn sm" type="submit">Save combo</button></div>
+    <p class="note" id="cbNote" role="status"></p>
+  </form>
+</dialog>
+
+<dialog id="ceDlg" aria-labelledby="ceTitle">
+  <div class="dlg ce-dlg">
+    <div class="qr-head"><h3 id="ceTitle">Entries</h3><button class="x" type="button" id="ceClose" aria-label="Close">×</button></div>
+    <p class="hint" id="ceSub"></p>
+    <div id="ceList"></div>
+  </div>
+</dialog>
 <script src="/js/staff.js" defer></script>
 </body>
 </html>
