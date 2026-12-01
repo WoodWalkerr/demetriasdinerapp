@@ -318,7 +318,7 @@
   }
   const aDate = (d) => new Date(d + 'T00:00:00Z').toLocaleDateString('en-PH', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' });
   const A_CHIP = { rest: ['Rest day', 'rest'], pending: ['Not in yet', 'pending'], absent: ['Absent', 'bad'], present: ['On time', 'ok'], late: ['Late', 'warn'], working: ['Working', 'ok'], no_timeout: ['No time-out', 'warn'], future: ['', ''] };
-  const aChip = (r) => { const [l, c] = r.status === 'working' && r.presence === 'late' ? ['Working · late', 'warn'] : A_CHIP[r.status] || [r.status, ''];
+  const aChip = (r) => { const [l, c] = r.paused ? ['⏸ On break', 'pending'] : r.status === 'working' && r.presence === 'late' ? ['Working · late', 'warn'] : A_CHIP[r.status] || [r.status, ''];
     return `<span class="att-chip ${c}">${esc(l + (r.completion === 'undertime' ? ' · Undertime' : r.completion === 'complete' && r.overtimeMin ? ' · Overtime' : ''))}</span>`; };
   const aLoc = (r, k) => { const d = r[k + 'DistM'], out = r[k + 'Outside']; return d == null ? '' : ` <small class="${out ? 'warn-t' : 'hint'}" title="Distance from the shop">${out ? '⚠️ ' : '📍'}${d >= 1000 ? (d / 1000).toFixed(1) + ' km' : d + ' m'}</small>`; };
   const aNotes = (r) => esc([...(r.flags || []).filter(f => !/outside the shop area/.test(f)), r.editReason ? `“${r.editReason}”` : ''].filter(Boolean).join(' · '));
@@ -398,6 +398,7 @@
     afWho = uid;
     $('#afWho').textContent = att.schedules.find(s => s.user.id === uid)?.user.name || 'Employee';
     $('#afDate').value = date; $('#afDate').max = att.today; $('#afIn').value = hhmmOf(r?.timeIn) || r?.start || ''; $('#afOut').value = hhmmOf(r?.timeOut);
+    $('#afBreak').value = ''; $('#afBreak').placeholder = r?.pausedMin != null ? `${r.pausedMin} min recorded (${r.pauses || 0} break${r.pauses === 1 ? '' : 's'})` : 'none';
     $('#afWhy').value = ''; $('#afNote').textContent = ''; $('#afDel').hidden = !r?.timeIn;
     $('#attFixDlg').showModal(); setTimeout(() => $('#afWhy').focus(), 50);
   });
@@ -405,7 +406,7 @@
   const afterFix = async (msg) => { $('#attFixDlg').close(); toast(msg); await loadAttendance(); if (attRange) loadAttRange(); };
   $('#attFixForm').addEventListener('submit', async e => {
     e.preventDefault();
-    try { await api('/api/staff/dtr', { method: 'PUT', body: { userId: afWho, date: $('#afDate').value, timeIn: $('#afIn').value, timeOut: $('#afOut').value, reason: $('#afWhy').value } }); afterFix('Attendance saved'); }
+    try { await api('/api/staff/dtr', { method: 'PUT', body: { userId: afWho, date: $('#afDate').value, timeIn: $('#afIn').value, timeOut: $('#afOut').value, breakMin: $('#afBreak').value, reason: $('#afWhy').value } }); afterFix('Attendance saved'); }
     catch (err) { $('#afNote').textContent = err.message; $('#afNote').classList.add('err'); }
   });
   $('#afDel').onclick = async () => {
@@ -419,7 +420,7 @@
     const s = att.settings;
     if (!document.activeElement?.closest?.('#attSetBox')) {
       $('#asOn').checked = s.enabled; $('#asAfter').value = s.afterDeadline;
-      $('#asLoc').checked = s.requireLocation; $('#asRadius').value = s.radiusM; $('#asEarly').value = s.earlyInMin ?? 30; $('#asBlock').checked = s.blockOutside; if ($('#asNotes')) $('#asNotes').value = s.guideNotes || '';
+      $('#asLoc').checked = s.requireLocation; $('#asRadius').value = s.radiusM; $('#asEarly').value = s.earlyInMin ?? 30; $('#asBlock').checked = s.blockOutside; $('#asPause').value = s.pauseOutside || 'block'; if ($('#asNotes')) $('#asNotes').value = s.guideNotes || '';
     }
     const sh = att.shop;
     $('#asShop').innerHTML = sh ? `Shop location: <b>${sh.lat.toFixed(5)}, ${sh.lng.toFixed(5)}</b> ${sh.from === 'delivery' ? '(the store pin from Delivery settings)' : '(set here)'} · <a href="https://www.google.com/maps?q=${sh.lat},${sh.lng}" target="_blank" rel="noopener">check on the map</a>`
@@ -430,7 +431,7 @@
   const saveAttSettings = async (extra = {}) => {
     try {
       const r = await api('/api/staff/dtr', { method: 'PUT', body: { settings: { enabled: $('#asOn').checked, afterDeadline: $('#asAfter').value,
-        requireLocation: $('#asLoc').checked, radiusM: $('#asRadius').value, earlyInMin: $('#asEarly').value, blockOutside: $('#asBlock').checked, ...($('#asNotes') ? { guideNotes: $('#asNotes').value } : {}), ...extra } } });
+        requireLocation: $('#asLoc').checked, radiusM: $('#asRadius').value, earlyInMin: $('#asEarly').value, blockOutside: $('#asBlock').checked, pauseOutside: $('#asPause').value, ...($('#asNotes') ? { guideNotes: $('#asNotes').value } : {}), ...extra } } });
       Object.assign(att, r); document.activeElement?.blur?.(); renderAttSettings(); renderAttToday(); toast('Attendance rules saved'); loadAttendance();
     } catch (err) { fail(err); }
   };

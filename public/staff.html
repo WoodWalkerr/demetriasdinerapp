@@ -712,6 +712,8 @@
           <div class="field"><label for="asRadius">Allowed distance from the shop (meters)</label><input id="asRadius" type="number" min="20" max="5000"></div>
         </div>
         <label class="switchrow" for="asBlock"><input type="checkbox" class="toggle" id="asBlock"> Refuse time in / out outside the area <small class="hint">(off: allowed, but flagged ⚠️ for you)</small></label>
+        <div class="field as-pause"><label for="asPause">Part-timers' ⏸ Pause outside the area</label><select id="asPause"><option value="block">Not allowed: they must be at the shop</option><option value="flag">Allowed, but flagged ⚠️ for you</option></select>
+          <p class="hint">Only people paid <b>by the hour</b> see Pause. Their paid hours stop while paused. <b>▶ Resume always needs the shop area</b>, so time away is never paid.</p></div>
         <p class="hint" id="asShop">Shop location: …</p>
         <div class="row-btns"><button class="btn ghost" type="button" id="asHere">📍 Use this device's location (stand inside the shop)</button><button class="linkbtn" type="button" id="asUseStore">Use the store pin from Delivery settings</button></div>
         <div class="field" style="margin-top:12px"><label for="asNotes">📌 Reminders for employees <small class="hint">(one per line, up to 12. Shown in their "How attendance works" pop-up, which opens again for everyone when you change these.)</small></label>
@@ -918,6 +920,7 @@
       <div class="field"><label for="afDate">Date</label><input id="afDate" type="date" required></div>
       <div class="field"><label for="afIn">Time in</label><input id="afIn" type="time" required></div>
       <div class="field"><label for="afOut">Time out <span class="opt-t">(empty = not out)</span></label><input id="afOut" type="time"></div>
+      <div class="field"><label for="afBreak">Break minutes <span class="opt-t">(part-timers · empty = keep their pauses)</span></label><input id="afBreak" type="number" min="0" max="600" step="1" inputmode="numeric"></div>
     </div>
     <div class="field"><label for="afWhy">Reason (kept in the Activity log)</label><input id="afWhy" maxlength="160" placeholder="e.g. forgot to time out, left at 6 PM (confirmed)"></div>
     <div class="row-btns"><button class="btn" type="submit" id="afSave">Save</button><button class="btn ghost danger" type="button" id="afDel">Delete this day's record</button></div>

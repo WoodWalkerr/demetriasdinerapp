@@ -153,8 +153,12 @@
     b.hidden = !can || !!r.timeOut;
     b.textContent = r.timeIn ? '⏹ Time out' : '▶ Time in';
     b.classList.toggle('out', !!r.timeIn);
+    // part-timers (hourly): pause / resume while timed in
+    const pb = $('#pauseBtn'), canP = can && d.rules.canPause && r.timeIn && !r.timeOut;
+    pb.hidden = !canP; pb.textContent = r.paused ? '▶ Resume' : '⏸ Pause'; pb.classList.toggle('on', !!r.paused);
+    if (canP && r.paused) { $('#tChip').textContent = '⏸ On break'; $('#tChip').className = 'att-chip pending'; $('#tMsg').textContent = `On break since ${fmtTime(r.pausedSince)}. Your hours are paused. Tap Resume when you're back at the shop.`; }
     renderEarly();
-    $('#locHint').textContent = !can || r.timeOut ? (r.timeOut ? '✓ Done for today. See you next shift!' : '') : d.rules.requireLocation ? `Your location is checked when you tap (must be within ${d.rules.radiusM} m of the shop${d.rules.blockOutside ? '' : '; outside is allowed but flagged'}).` : '';
+    $('#locHint').textContent = !can || r.timeOut ? (r.timeOut ? '✓ Done for today. See you next shift!' : '') : d.rules.canPause && r.timeIn ? `Pause and Resume only work at the shop (within ${d.rules.radiusM} m)${d.rules.pauseOutside === 'flag' ? '; pausing outside is allowed but flagged' : ''}.${r.pausedMin ? ` Breaks so far: ${hm(r.pausedMin)}.` : ''}` : d.rules.requireLocation ? `Your location is checked when you tap (must be within ${d.rules.radiusM} m of the shop${d.rules.blockOutside ? '' : '; outside is allowed but flagged'}).` : '';
     // month
     $('#mPick').value = d.month; $('#mPick').max = d.today.slice(0, 7);
     const t = d.summary;
@@ -258,7 +262,10 @@
     const r = data.todayRow, s = data.schedule;
     let w = r.workedMin;
     if (r.status === 'working' || (r.timeIn && !r.timeOut && r.status === 'absent')) { // live while working
-      const raw = Math.max(0, Math.floor((serverNow() - new Date(r.countFrom || r.timeIn)) / 60000)); w = Math.max(0, raw - (raw > s.breakMin ? s.breakMin : 0)); // counts from the scheduled start
+      const raw = Math.max(0, Math.floor((serverNow() - new Date(r.countFrom || r.timeIn)) / 60000)); // counts from the scheduled start
+      w = r.paused ? r.workedMin                                        // on a break: the clock stops
+        : r.closedPauseMin != null ? Math.max(0, raw - r.closedPauseMin)  // part-timer: real breaks instead of the scheduled one
+        : Math.max(0, raw - (raw > s.breakMin ? s.breakMin : 0));
     }
     const req = r.rest ? 0 : Math.round(s.requiredHours * 60);
     $('#tHours').textContent = hm(w || 0); $('#tReq').textContent = req ? `of ${s.requiredHours}h` : 'rest day';
@@ -288,6 +295,20 @@
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 20000 });
   });
   let busy = false;
+  $('#pauseBtn').onclick = async () => {
+    if (busy || !data) return;
+    const action = data.todayRow.paused ? 'resume' : 'pause', note = $('#punchNote'), b = $('#pauseBtn');
+    busy = true; b.disabled = true; note.classList.remove('err'); note.textContent = '📍 Checking your location…';
+    let loc = {};
+    try { loc = await getLocation(); } catch (err) { if (data.rules.shopSet || data.rules.requireLocation) { note.textContent = err.message; note.classList.add('err'); busy = false; b.disabled = false; return; } }
+    try {
+      const r = await api('/api/staff/attendance', { method: 'POST', body: { action, ...loc } });
+      note.textContent = action === 'pause' ? `⏸ Paused at ${fmtTime(new Date().toISOString())}. Enjoy your break!${r.outside ? ' ⚠️ Outside the shop area, so this was flagged for your admin.' : ''}` : `▶ Back at ${fmtTime(new Date().toISOString())}. Your hours are counting again.`;
+      navigator.vibrate?.(40);
+      data.todayRow = r.row; render(); load(data.month === data.today.slice(0, 7) ? undefined : data.month);
+    } catch (err) { note.textContent = err.message; note.classList.add('err'); if (err.status === 409) load(); }
+    busy = false; b.disabled = false;
+  };
   $('#punchBtn').onclick = async () => {
     if (busy || !data) return;
     const action = data.todayRow.timeIn ? 'out' : 'in', note = $('#punchNote'), b = $('#punchBtn');
