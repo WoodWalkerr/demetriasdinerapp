@@ -183,6 +183,7 @@
     $$('.tabs a').forEach(a => { a.hidden = !!a.dataset.perm && !can(a.dataset.perm); });
     $$('[data-admin]').forEach(el => { el.hidden = d.user.role !== 'admin'; }); // letters + locations: admins only
     if (d.user.role === 'admin') loadLetters(true);
+    alSince = null; pollAlerts(); clearInterval(alPoll); alPoll = setInterval(() => { if (!document.hidden) pollAlerts(); }, 5000);
     if (can('sales')) { checkSRPending(true); clearInterval(srPoll); srPoll = setInterval(() => { if (!document.hidden) checkSRPending(); }, 60000); }
     $$('[data-perm-box]').forEach(el => { el.hidden = !can(el.dataset.permBox); });
     $$('[data-perm-opt]').forEach(o => { o.hidden = o.disabled = !can(o.dataset.permOpt); });
@@ -261,6 +262,47 @@
     ({ orders: loadHistory, shift: () => { loadShift(); loadCashSum(); }, reports: () => { loadSRS(); checkSRPending(); }, sales: () => { loadDashboard(); loadReport(); loadRep(); loadLocSales(); }, finance: () => { loadFinance(); loadExr(); }, products: renderProducts, users: loadUsers, settings: () => { renderSettings(); loadCodes(); loadDeals(); }, pos: renderPosMenu, activity: loadActivity, letters: () => loadLetters(), attendance: loadAttendance, schedules: () => loadSchedules(), payroll: () => { loadPayroll(pyPeriod); loadPyHist(); } }[tab] || (() => {}))();
   }
   window.addEventListener('hashchange', route);
+
+  // ===================================================================== ALERTS from the admin: spoken and/or flashed green for 2 s
+  let alPoll = null, alSince = null, flashQ = Promise.resolve();
+  async function pollAlerts() {
+    if (!me) return;
+    try {
+      const r = await api(`/api/staff/alerts${alSince == null ? '' : `?since=${alSince}`}`);
+      if (alSince != null) for (const a of r.alerts) showAlert(a);
+      alSince = Math.max(alSince ?? 0, r.latest);
+    } catch {}
+  }
+  const showAlert = (a) => { flashQ = flashQ.then(() => new Promise(done => {   // one after another if several arrive together
+    toast(`📣 ${a.from}: ${a.text}`);
+    if (a.speak) speak(a.text);
+    if (!a.flash) return setTimeout(done, a.speak ? 1500 : 0);
+    $('#flashText').textContent = a.text; $('#flashFrom').textContent = `📣 ${a.from}`;
+    const f = $('#flashAlert'); f.hidden = false; f.classList.remove('go'); void f.offsetWidth; f.classList.add('go');
+    navigator.vibrate?.([120, 80, 120]);
+    setTimeout(() => { f.hidden = true; f.classList.remove('go'); done(); }, 2000);
+  })); };
+  // the admin's window
+  async function loadAlertWin() {
+    try {
+      const d = await api('/api/staff/alerts?history=1');
+      $('#alPeople').innerHTML = d.people.map(p => `<label><input type="checkbox" value="${esc(p.id)}"> ${esc(p.name)}</label>`).join('') || '<p class="hint">No other accounts yet.</p>';
+      $('#alHist').innerHTML = d.history.map(h => `<div class="al-h"><span>${h.flash ? '⚡' : ''}${h.speak ? '🔊' : ''} ${esc(h.text)}</span><small class="hint">${esc(new Date(h.at).toLocaleString('en-PH', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))} · to ${esc(Array.isArray(h.to) ? h.to.join(', ') : h.to)}</small></div>`).join('') || '<p class="hint">Nothing sent yet.</p>';
+    } catch (err) { $('#alNote').textContent = err.message; }
+  }
+  $('#alBtn').onclick = () => { $('#alNote').textContent = ''; $('#alNote').classList.remove('err'); $('#alDlg').showModal(); loadAlertWin(); setTimeout(() => $('#alText').focus(), 50); };
+  $('#alClose').onclick = () => $('#alDlg').close();
+  $('#alForm').addEventListener('change', e => { if (e.target.name === 'alTo') $('#alPeople').hidden = e.target.value !== 'some'; });
+  $('#alTry').onclick = () => { const t = $('#alText').value.trim(); if (!t) return; $('#alDlg').close(); showAlert({ text: t, speak: $('#alSpeak').checked, flash: $('#alFlash').checked, from: 'Preview' }); setTimeout(() => $('#alDlg').showModal(), 2300); };
+  $('#alForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const some = document.querySelector('input[name="alTo"]:checked').value === 'some';
+    const to = some ? $$('#alPeople input:checked').map(i => i.value) : 'all';
+    try {
+      await api('/api/staff/alerts', { method: 'POST', body: { text: $('#alText').value, speak: $('#alSpeak').checked, flash: $('#alFlash').checked, to } });
+      toast(`📣 Sent${some ? ` to ${to.length}` : ' to everyone'}. It shows on their screens within about 5 seconds.`); $('#alText').value = ''; $('#alDlg').close();
+    } catch (err) { $('#alNote').textContent = err.message; $('#alNote').classList.add('err'); }
+  });
 
   // ===================================================================== SHIFT REPORTS: badge + pop-up for new submissions
   let srPoll = null, srSeen = null;

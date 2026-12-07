@@ -58,6 +58,7 @@
       </nav>
       <div class="top-actions">
         <a class="shift-pill" href="#shift" id="shiftPill"><i></i><span id="shiftPillT">No shift</span></a>
+        <button class="msg-btn" type="button" id="alBtn" data-admin hidden aria-label="Alert the staff screens" title="Alert the staff screens">📣</button>
         <button class="msg-btn pr-btn" type="button" id="prBtn" aria-label="Receipt printer" title="Receipt printer">🖨️<i id="prDot"></i></button>
         <button class="msg-btn" type="button" id="themeBtn" aria-label="Switch light or dark mode" title="Light / dark mode">🌙</button>
         <button class="msg-btn" type="button" id="msgBtn" aria-label="Customer messages">💬<b class="badge" id="msgBadge" hidden>0</b></button>
@@ -1070,6 +1071,26 @@
     <div id="ceList"></div>
   </div>
 </dialog>
+
+<dialog id="alDlg" aria-labelledby="alTitle">
+  <form class="dlg al-dlg" id="alForm" novalidate>
+    <div class="qr-head"><h3 id="alTitle">📣 Alert the screens</h3><button class="x" type="button" id="alClose" aria-label="Close">×</button></div>
+    <label class="field" for="alText">Message<textarea id="alText" rows="2" maxlength="200" placeholder="e.g. Table 4 needs water · Rider is here for #P4CM · Restock 16 oz cups"></textarea></label>
+    <div class="al-opts">
+      <label class="switchrow" for="alSpeak"><input type="checkbox" class="toggle" id="alSpeak" checked> 🔊 Speak it out loud</label>
+      <label class="switchrow" for="alFlash"><input type="checkbox" class="toggle" id="alFlash" checked> ⚡ Flash it green on their screen (2 s)</label>
+    </div>
+    <fieldset class="al-to"><legend>Send to</legend>
+      <label><input type="radio" name="alTo" value="all" checked> Everyone signed in to the staff screens</label>
+      <label><input type="radio" name="alTo" value="some"> Choose people</label>
+      <div id="alPeople" class="al-people" hidden></div>
+    </fieldset>
+    <div class="row-btns"><button class="btn ghost sm" type="button" id="alTry">Preview on my screen</button><button class="btn sm" type="submit" id="alSend">📣 Send</button></div>
+    <p class="note" id="alNote" role="status"></p>
+    <details class="al-hist"><summary>Recently sent</summary><div id="alHist"></div></details>
+  </form>
+</dialog>
+<div class="flash-alert" id="flashAlert" role="alert" aria-live="assertive" hidden><b id="flashText"></b><small id="flashFrom"></small></div>
 <script src="/js/staff.js" defer></script>
 </body>
 </html>
