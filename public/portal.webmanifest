@@ -1,0 +1,17 @@
+{
+  "name": "Demetria's Portal",
+  "short_name": "D. Portal",
+  "description": "Demetria's Diner employee portal: time in and out, schedule, DTR and shift reports.",
+  "id": "/portal",
+  "start_url": "/portal?source=app",
+  "scope": "/portal",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FFF9E8",
+  "theme_color": "#066B23",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

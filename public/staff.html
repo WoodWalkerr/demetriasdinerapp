@@ -9,6 +9,12 @@
 <meta property="og:title" content="Demetria's Diner">
 <meta property="og:description" content="Matcha, coffee, milk tea and food. Order online for pickup.">
 <meta name="theme-color" content="#066B23">
+<link rel="manifest" href="/staff.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="D. Staff">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ccircle cx='20' cy='20' r='19' fill='%23066B23'/%3E%3Cpath d='M10.5 31 Q9 21 12.5 16.5 L11.5 8 L17 12.6 Q20 11.6 23 12.6 L28.5 8 L27.5 16.5 Q31 21 29.5 31 Z' fill='%23111'/%3E%3Ccircle cx='16.2' cy='21.5' r='2.6' fill='%23FFF9E8'/%3E%3Ccircle cx='23.8' cy='21.5' r='2.6' fill='%23FFF9E8'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -17,6 +23,10 @@
 <script>try{var t=localStorage.getItem("dd-theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t;}catch(e){}</script>
 </head>
 <body class="staff-page">
+<div class="inst-bar" role="region" aria-label="Install the app" hidden>
+  <span>📲 <b>Install the staff app</b> on this phone: opens from your home screen, no typing the address.</span>
+  <span class="inst-bar-btns"><button class="btn sm" type="button" data-install>Install</button><button class="linkbtn" type="button" data-inst-later>Not now</button></span>
+</div>
 <main class="login" id="loginView" hidden>
   <form id="loginForm">
     <a class="logo" href="/" aria-label="Demetria's Diner home">
@@ -58,6 +68,7 @@
       </nav>
       <div class="top-actions">
         <a class="shift-pill" href="#shift" id="shiftPill"><i></i><span id="shiftPillT">No shift</span></a>
+        <button class="msg-btn" type="button" data-install hidden aria-label="Install the staff app" title="Install the staff app on this device">📲</button>
         <button class="msg-btn" type="button" id="alBtn" data-admin hidden aria-label="Alert the staff screens" title="Alert the staff screens">📣</button>
         <button class="msg-btn pr-btn" type="button" id="prBtn" aria-label="Receipt printer" title="Receipt printer">🖨️<i id="prDot"></i></button>
         <button class="msg-btn" type="button" id="themeBtn" aria-label="Switch light or dark mode" title="Light / dark mode">🌙</button>
@@ -1051,6 +1062,7 @@
 
 <div class="chart-tip" id="tip" hidden></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="/js/install.js" data-app="Staff" defer></script>
 <script src="/js/printer.js" defer></script>
 
 <dialog id="comboDlg" aria-labelledby="cbTitle">

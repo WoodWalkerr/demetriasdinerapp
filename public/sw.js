@@ -1,7 +1,7 @@
 // Demetria's Diner: makes the website installable ("Add to Home Screen") and opens it with no signal.
 // Always asks the network first, so menus, prices and orders are never stale. Never touches /api/
 // (orders, payments, staff) or anything that isn't a plain GET. Only the customer pages are cached.
-const CACHE = 'dd-v1';
+const CACHE = 'dd-v2';
 const SHELL = ['/', '/css/site.css', '/js/site.js', '/icons/icon-192.png', '/manifest.webmanifest'];
 
 self.addEventListener('install', (e) => {
@@ -12,7 +12,7 @@ self.addEventListener('activate', (e) => {
 });
 self.addEventListener('fetch', (e) => {
   const req = e.request, url = new URL(req.url);
-  if (req.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/api/') || url.pathname.startsWith('/staff')) return;
+  if (req.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/api/') || url.pathname.startsWith('/staff') || url.pathname.startsWith('/portal') || url.pathname.endsWith('.webmanifest')) return; // staff + portal: always live, never cached
   e.respondWith(
     fetch(req)
       .then((res) => {

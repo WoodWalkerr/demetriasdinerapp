@@ -6,6 +6,12 @@
 <title>Demetria's Diner · Employee Portal</title>
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#066B23">
+<link rel="manifest" href="/portal.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="D. Portal">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ccircle cx='20' cy='20' r='19' fill='%23066B23'/%3E%3Cpath d='M10.5 31 Q9 21 12.5 16.5 L11.5 8 L17 12.6 Q20 11.6 23 12.6 L28.5 8 L27.5 16.5 Q31 21 29.5 31 Z' fill='%23111'/%3E%3Ccircle cx='16.2' cy='21.5' r='2.6' fill='%23FFF9E8'/%3E%3Ccircle cx='23.8' cy='21.5' r='2.6' fill='%23FFF9E8'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -14,6 +20,10 @@
 <script>try{var t=localStorage.getItem("dd-theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t;}catch(e){}</script>
 </head>
 <body class="portal-page">
+<div class="inst-bar" role="region" aria-label="Install the app" hidden>
+  <span>📲 <b>Install the portal</b> on this phone: opens from your home screen, no typing the address.</span>
+  <span class="inst-bar-btns"><button class="btn sm" type="button" data-install>Install</button><button class="linkbtn" type="button" data-inst-later>Not now</button></span>
+</div>
 <header class="pt-head">
   <a class="logo" href="/portal" aria-label="Employee portal home">
     <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="var(--matcha)"/><path d="M10.5 31 Q9 21 12.5 16.5 L11.5 8 L17 12.6 Q20 11.6 23 12.6 L28.5 8 L27.5 16.5 Q31 21 29.5 31 Z" fill="#111"/><circle cx="16.2" cy="21.5" r="2.6" fill="#FFF9E8"/><circle cx="23.8" cy="21.5" r="2.6" fill="#FFF9E8"/></svg>
@@ -125,6 +135,7 @@
     <h2>👤 My account</h2>
     <p class="pt-acct-who"><b id="acName"></b> <span class="hint" id="acUser"></span></p>
     <button class="btn ghost sm" type="button" id="acGuide">📘 How attendance works</button>
+    <button class="btn sm" type="button" data-install hidden>📲 Install the portal on this phone</button>
   </section>
   <details class="box pt-more" data-pane="account" open>
     <summary>🔒 Change my password</summary>
@@ -157,6 +168,7 @@
 </dialog>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="/js/install.js" data-app="Portal" defer></script>
 <script src="/js/portal.js" defer></script>
 </body>
 </html>

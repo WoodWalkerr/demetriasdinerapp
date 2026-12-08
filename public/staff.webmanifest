@@ -1,0 +1,21 @@
+{
+  "name": "Demetria's Staff",
+  "short_name": "D. Staff",
+  "description": "Demetria's Diner staff screens: POS, orders, shifts, products and reports.",
+  "id": "/staff",
+  "start_url": "/staff?source=app",
+  "scope": "/staff",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#FFF9E8",
+  "theme_color": "#066B23",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "POS", "url": "/staff?source=app#pos", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Orders board", "url": "/staff?source=app#board", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

@@ -1753,3 +1753,12 @@ body.sees-cost .field.cost-col{display:grid}
 .al-h{display:grid;gap:2px;padding:6px 0;border-bottom:1px solid var(--line)}
 .al-dlg .row-btns{display:flex;justify-content:space-between;gap:8px}
 .al-dlg .row-btns .btn{flex:0 0 auto;width:auto}
+/* install the staff / portal app */
+.inst-bar{position:relative;margin:max(10px,env(safe-area-inset-top)) 12px 0;z-index:5;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;padding:12px 14px;border-radius:16px;background:var(--ink);color:var(--bg);font-size:14.5px}
+.inst-bar[hidden]{display:none}
+.inst-bar .btn{background:var(--matcha);color:#fff;width:auto}
+.inst-bar .linkbtn{color:var(--bg)}
+.inst-bar-btns{display:flex;gap:10px;align-items:center;margin-left:auto}
+.inst-steps{margin:10px 0;padding-left:22px;display:grid;gap:8px;line-height:1.5}
+.inst-note{margin:0 0 12px}
+.is-app .pt-head{padding-top:max(14px,env(safe-area-inset-top))}
