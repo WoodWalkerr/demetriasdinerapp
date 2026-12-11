@@ -767,7 +767,7 @@
     $('#pyRates').innerHTML = pyRates.employees.map(({ user, pay }) => {
       const now = [...pay.rates].reverse().find(r => r.from <= today) || null, next = pay.rates.find(r => r.from > today);
       return `<tr data-pru="${esc(user.id)}"><td><b>${esc(user.name)}</b> <small class="hint">${esc(user.role)}${user.active ? '' : ' · inactive'}</small></td>
-      <td>${now ? `<b>${peso(now.cents)}</b> per ${RT_UNIT[now.type]}${now.type === 'hourly' ? ' <small class="hint">(part-time: paid for hours worked)</small>' : now.type !== 'daily' ? ` <small class="hint">(${now.days}-day week)</small>` : ''}<br><small class="hint">since ${now.from === '2000-01-01' ? 'the start' : aDate(now.from)}${pay.rates.length > 1 ? ` · ${pay.rates.length} rates in history` : ''}</small>` : '<span class="warn-t">No rate yet</span>'}
+      <td>${now ? `<b>${peso(now.cents)}</b> per ${RT_UNIT[now.type]}${now.type === 'hourly' ? ' <small class="hint">(part-time · OT after ${(now.otAfterMin ?? 360) / 60} h a day)</small>' : now.type !== 'daily' ? ` <small class="hint">(${now.days}-day week)</small>` : ''}<br><small class="hint">since ${now.from === '2000-01-01' ? 'the start' : aDate(now.from)}${pay.rates.length > 1 ? ` · ${pay.rates.length} rates in history` : ''}</small>` : '<span class="warn-t">No rate yet</span>'}
         ${next ? `<br><small class="pr-next">🔜 ${peso(next.cents)} per ${RT_UNIT[next.type]} from ${aDate(next.from)}</small>` : ''}</td>
       <td class="num">${now && now.type !== 'hourly' ? peso(Math.round(rtDay(now.type, now.cents, now.days))) : '—'}</td>
       <td class="num">${now?.otRateCents ? peso(now.otRateCents) : '—'}</td>
@@ -787,13 +787,15 @@
       <label>Amount ₱<input type="number" min="0" step="0.01" data-rk="amount" value="${r.cents ? r.cents / 100 : ''}" placeholder="0.00"></label>
       <label class="rt-days">Days / week<input type="number" min="1" max="7" step="1" data-rk="days" value="${r.days || 6}"></label>
       <label>OT ₱/hour<input type="number" min="0" step="0.01" data-rk="otRate" value="${r.otRateCents ? r.otRateCents / 100 : ''}" placeholder="0.00"></label>
+      <label class="rt-otafter">OT after (h/day)<input type="number" min="1" max="16" step="0.5" data-rk="otAfter" value="${r.otAfterMin ? r.otAfterMin / 60 : 6}"></label>
       <button class="x sm" type="button" data-rtrm aria-label="Remove this rate">×</button>
       <small class="rt-day" data-rtday></small></div>`;
   function rtRefresh() {
     $$('#rtRows [data-rt]').forEach(row => {
       const v = (k) => row.querySelector(`[data-rk="${k}"]`).value, type = v('type'), cents = Math.round(+v('amount') * 100), days = +v('days') || 6;
       row.querySelector('.rt-days').hidden = type === 'daily' || type === 'hourly';
-      row.querySelector('[data-rtday]').textContent = cents && type === 'hourly' ? `Paid for the hours worked · 4 hours = ${peso(cents * 4)} · 8 hours = ${peso(cents * 8)} · overtime at the OT rate (or this rate if blank) · no late / undertime deductions` : cents ? `One day = ${peso(Math.round(rtDay(type, cents, days)))}${type === 'monthly' ? ` · a pay period = ${peso(Math.round(cents / 2))}` : type === 'weekly' ? ` · a full week = ${peso(cents)}` : ''}` : '';
+      row.querySelector('.rt-otafter').hidden = type !== 'hourly';
+      row.querySelector('[data-rtday]').textContent = cents && type === 'hourly' ? `First ${+v('otAfter') || 6} h a day at ${peso(cents)}/h (${+v('otAfter') || 6} h = ${peso(Math.round(cents * (+v('otAfter') || 6)))}); hours past that are overtime at the OT rate (or this rate if blank) · no late / undertime deductions` : cents ? `One day = ${peso(Math.round(rtDay(type, cents, days)))}${type === 'monthly' ? ` · a pay period = ${peso(Math.round(cents / 2))}` : type === 'weekly' ? ` · a full week = ${peso(cents)}` : ''}` : '';
     });
   }
   $('#pyRates').addEventListener('click', e => {
@@ -812,7 +814,7 @@
   $('#rtForm').addEventListener('submit', async e => {
     e.preventDefault();
     const rates = $$('#rtRows [data-rt]').map(row => { const v = (k) => row.querySelector(`[data-rk="${k}"]`).value, f = row.querySelector('[data-rk="from"]');
-      return { from: f.value || (f.dataset.orig === '2000-01-01' ? '2000-01-01' : ''), type: v('type'), amount: v('amount'), days: +v('days') || 6, otRate: v('otRate') }; });
+      return { from: f.value || (f.dataset.orig === '2000-01-01' ? '2000-01-01' : ''), type: v('type'), amount: v('amount'), days: +v('days') || 6, otRate: v('otRate'), ...(v('type') === 'hourly' ? { otAfter: v('otAfter') } : {}) }; });
     try {
       await api('/api/staff/payroll', { method: 'PUT', body: { rates: { userId: rtUser.user.id, rates } } });
       $('#rtDlg').close(); toast(`${rtUser.user.name}'s rates saved`); loadPyRates(); if (py) loadPayroll(pyPeriod);
