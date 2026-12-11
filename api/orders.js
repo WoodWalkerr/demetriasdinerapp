@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { route, body, HttpError, clean, BUILD } from '../lib/http.js';
-import { PICKUP_MINUTES, PAYMENT_METHODS } from '../lib/menu.js';
+import { PICKUP_MINUTES, PAYMENT_METHODS, ICE } from '../lib/menu.js';
 import { autoCup, takeCups, forCustomer } from '../lib/cups.js';
 import { sql, batch, ensureSchema, getSettings, qrReady, qrPublic, deliveryReady, versionQuery } from '../lib/db.js';
 import { loadCatalog, priceLine, makeCode, takeStock, returnStock, deliveryQuote } from '../lib/pricing.js';
@@ -9,6 +9,7 @@ import { checkCode, codeDiscount, codeLabel, publicCode, bogoReward, bogoNeed } 
 import { activeDeals, applyDeals, dealsDiscountLabel } from '../lib/deals.js';
 import { applyLoyalty, cardOf, normPhone, attachStamp, stampable, maskPhone } from '../lib/loyalty.js';
 import { limit } from '../lib/ratelimit.js';
+import { checkLowStock } from '../lib/push.js';
 import { createCheckout, paymongoConfigured, baseUrl, syncPayment } from '../lib/paymongo.js';
 
 // Public order endpoints (vercel.json rewrites /api/orders/:id → /api/orders?id=:id)
@@ -31,10 +32,24 @@ export default route(['GET', 'POST'], async (req, res) => {
       const c = await cardOf(phone, cfg);
       return res.status(200).json({ stamps: c.stamps, pending: c.pending, needed: c.needed, ready: c.ready, today: c.today, perDay: c.perDay, todayLeft: c.todayLeft });
     }
+    if (req.method === 'GET' && req.query.again) {
+      await limit(req, 'again', 10, 10 * 60);
+      const cfg = (await getSettings()).loyalty;
+      if (!cfg.enabled) throw new HttpError(404, 'The stamp card is not available right now.');
+      const phone = normPhone(req.query.again);
+      if (!phone) throw new HttpError(400, 'Enter a mobile number, like 0917 123 4567.');
+      const rows = await sql`SELECT code, items, total_cents, created_at FROM orders
+        WHERE loyalty_phone = ${phone} AND status <> 'cancelled' AND payment_status = 'paid' ORDER BY created_at DESC LIMIT 3`;
+      const optsOf = (label) => { const o = {}; const m = /(\d+)% sweet/.exec(label || ''); if (m) o.sweet = Number(m[1]); const ice = ICE.find((x) => String(label || '').includes(x)); if (ice) o.ice = ice; return o; };
+      return res.status(200).json({ orders: rows.map((r) => ({ code: r.code, at: new Date(r.created_at).getTime(), totalCents: r.total_cents,
+        lines: (r.items || []).filter((l) => l && l.id).slice(0, 30).map((l) => ({ id: l.id, qty: Math.min(20, Math.max(1, Number(l.qty) || 1)), opts: optsOf(l.opts), addons: (l.addons || []).map((x) => x.id).filter(Boolean) })) })) });
+    }
     if (req.method === 'GET' && req.query.promo) await limit(req, 'promo', 20, 10 * 60);
     if (req.method === 'GET' && req.query.promo) return res.status(200).json(publicCode(await checkCode(req.query.promo, { channel: 'online' })));
     if (req.method !== 'POST') throw new HttpError(405, 'Method not allowed');
     await limit(req, 'order', 10, 10 * 60);
+    const send = res.json.bind(res);
+    res.json = (o) => { (async () => { if (res.statusCode < 300) await checkLowStock(); send(o); })(); return res; };
     return createOrder(req, res);
   }
   const b = req.method === 'POST' ? body(req) : {};

@@ -259,7 +259,7 @@
     if (link?.hidden) tab = $$('.tabs a').find(a => !a.hidden)?.dataset.tab || 'board'; // first tab this person may use
     TABS.forEach(t => { $('#view-' + t).hidden = t !== tab; });
     $$('.tabs a').forEach(a => a.dataset.tab === tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
-    ({ orders: loadHistory, shift: () => { loadShift(); loadCashSum(); }, reports: () => { loadSRS(); checkSRPending(); }, sales: () => { loadDashboard(); loadReport(); loadRep(); loadLocSales(); }, finance: () => { loadFinance(); loadExr(); }, products: renderProducts, users: loadUsers, settings: () => { renderSettings(); loadCodes(); loadDeals(); }, pos: renderPosMenu, activity: loadActivity, letters: () => loadLetters(), attendance: loadAttendance, schedules: () => loadSchedules(), payroll: () => { loadPayroll(pyPeriod); loadPyHist(); } }[tab] || (() => {}))();
+    ({ orders: loadHistory, shift: () => { loadShift(); loadCashSum(); }, reports: () => { loadSRS(); checkSRPending(); }, sales: () => { loadDashboard(); loadReport(); loadRep(); loadLocSales(); loadTimes(); }, finance: () => { loadFinance(); loadExr(); }, products: (...a) => { pushRefresh(); return renderProducts(...a); }, users: loadUsers, settings: () => { renderSettings(); loadCodes(); loadDeals(); }, pos: renderPosMenu, activity: loadActivity, letters: () => loadLetters(), attendance: loadAttendance, schedules: () => loadSchedules(), payroll: () => { loadPayroll(pyPeriod); loadPyHist(); } }[tab] || (() => {}))();
   }
   window.addEventListener('hashchange', route);
 
@@ -1781,6 +1781,77 @@
         ${S.days.filter(d => Object.values(d.byLocation).some(Boolean)).length > 1 ? `<details class="ls-days"><summary>Day by day <small class="muted">(${S.days.filter(d => Object.values(d.byLocation).some(Boolean)).length} days with sales)</small></summary><div class="table-wrap"><table class="otable"><thead><tr><th>Day</th>${L.map(x => `<th class="num">${esc(x.name)}</th>`).join('')}<th class="num">Total</th></tr></thead>
           <tbody>${S.days.filter(d => Object.values(d.byLocation).some(Boolean)).map(d => { const t = Object.values(d.byLocation).reduce((a, b) => a + b, 0); return `<tr><td>${esc(aDate(d.date))}</td>${L.map(x => { const v = d.byLocation[x.key] || 0; return `<td class="num">${v ? money(v) : '<span class="muted">·</span>'}<i class="ls-mini" style="width:${Math.round(v / max * 100)}%"></i></td>`; }).join('')}<td class="num"><b>${t ? money(t) : '·'}</b></td></tr>`; }).join('')}</tbody></table></div></details>` : ''}`;
     } catch (err) { $('#lsView').innerHTML = `<p class="note err">${esc(err.message)}</p>`; }
+  }
+  // ---- low stock alerts on this phone (Web Push)
+  const pushOk = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  const iosBrowser = () => /iP(hone|ad|od)/.test(navigator.userAgent) && !(navigator.standalone || matchMedia('(display-mode: standalone)').matches);
+  const swReg = async () => (await navigator.serviceWorker.getRegistration('/')) || navigator.serviceWorker.register('/sw.js');
+  const b64key = (s) => { const p = '='.repeat((4 - (s.length % 4)) % 4), raw = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(raw, c => c.charCodeAt(0)); };
+  async function pushRefresh() {
+    if (!me || !can('inventory')) return;
+    const st = $('#pushState'), show = (on) => { $('#pushOn').hidden = on; $('#pushTest').hidden = !on; $('#pushOff').hidden = !on; };
+    if (iosBrowser()) { st.textContent = 'On iPhone: add the staff app to your Home Screen first (📲 Install), open it from there, then turn this on.'; $('#pushOn').hidden = true; return; }
+    if (!pushOk()) { st.textContent = "This browser can't show notifications. Use Chrome on Android, or the installed staff app."; $('#pushOn').hidden = true; return; }
+    if (Notification.permission === 'denied') { st.textContent = "Notifications are blocked for this site. Allow them in the phone's settings for this app, then come back."; show(false); return; }
+    try {
+      const sub = await (await swReg()).pushManager.getSubscription();
+      show(!!sub);
+      st.textContent = sub ? '✅ On for this device. You get a notification when something reaches its "alert below" level.' : 'Get a notification when a product or supply reaches its "alert below" level, even when the app is closed.';
+    } catch { show(false); }
+  }
+  $('#pushOn').onclick = async () => {
+    try {
+      if ((await Notification.requestPermission()) !== 'granted') return pushRefresh();
+      const { publicKey } = await api('/api/staff/push');
+      const reg = await swReg(); await navigator.serviceWorker.ready;
+      const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64key(publicKey) });
+      await api('/api/staff/push', { method: 'POST', body: { subscription: sub.toJSON() } });
+      toast('Low stock alerts are on for this device'); pushRefresh();
+    } catch (err) { fail(err); }
+  };
+  $('#pushTest').onclick = async () => { try { await api('/api/staff/push', { method: 'POST', body: { test: true } }); toast('Test sent. It should show up in a few seconds.'); } catch (err) { fail(err); } };
+  $('#pushOff').onclick = async () => {
+    try { const sub = await (await swReg()).pushManager.getSubscription(); if (sub) { await api('/api/staff/push', { method: 'DELETE', body: { endpoint: sub.endpoint } }); await sub.unsubscribe(); } toast('Low stock alerts are off for this device'); pushRefresh(); } catch (err) { fail(err); }
+  };
+  // ---- best times & sellers (Dashboard)
+  const tmR = rangeBox($('#tmRange'), () => loadTimes(), 'month');
+  let tmSeq = 0;
+  const hl = (h) => `${h % 12 || 12} ${h < 12 ? 'AM' : 'PM'}`;
+  async function loadTimes() {
+    if (!me || !can('sales')) return;
+    const q = tmR.qs(), n = ++tmSeq;
+    $('#tmXlsx').href = `/api/staff/reports?kind=times&${q}&format=xlsx`; $('#tmPdf').href = `/api/staff/reports?kind=times&${q}&format=pdf&inline=1`;
+    try {
+      const S = await api(`/api/staff/reports?kind=times&${q}`); if (n !== tmSeq) return;
+      if (!S.orders) { $('#tmView').innerHTML = `<p class="empty">No paid orders ${esc(tmR.label())}.</p>`; return; }
+      const max = Math.max(0.1, ...S.heat.flatMap(r => r.cells.map(c => c.avgOrders)));
+      const peak = (p) => p.peakHour == null ? '' : ` <small class="muted">most ${esc((p.peakDay || '').slice(0, 3))} ${hl(p.peakHour)}</small>`;
+      const tops = (t) => t.map(x => `${esc(x.name)} <small class="muted">×${x.qty}</small>`).join(', ') || '<span class="muted">—</span>';
+      const b = S.best[0], q0 = S.quietest[0], w = S.worst[0];
+      $('#tmView').innerHTML = `
+        <p class="ls-total">${S.orders} paid orders · <b>${money(S.totalCents)}</b> · ${esc(tmR.label())}</p>
+        <div class="tm-tips">
+          ${S.busiest[0] ? `<div class="tm-tip"><small>🔥 Busiest</small><b>${esc(S.busiest[0].label.replace(/^(\w{3})\w*/, '$1'))}</b><span>${S.busiest[0].avgOrders} order${S.busiest[0].avgOrders === 1 ? '' : 's'} on average · have enough staff and stock</span></div>` : ''}
+          ${q0 ? `<div class="tm-tip"><small>😴 Quietest</small><b>${esc(q0.label.replace(/^(\w{3})\w*/, '$1'))}</b><span>${q0.avgOrders} order${q0.avgOrders === 1 ? '' : 's'} on average · a good time for a promo</span></div>` : ''}
+          ${b ? `<div class="tm-tip"><small>🏆 Best seller</small><b>${esc(b.name)}</b><span>${b.qty} sold${b.peakHour != null ? ` · most at ${hl(b.peakHour)}` : ''}</span></div>` : ''}
+          ${w ? `<div class="tm-tip"><small>🐢 Slowest item</small><b>${esc(w.name)}</b><span>${w.unsold ? 'not sold in this period' : `only ${w.qty} sold`}${S.unsoldCount > 1 ? ` · ${S.unsoldCount} items not sold at all` : ''}</span></div>` : ''}
+        </div>
+        <h4 class="tm-h">Busy hours <small class="muted">average orders per day · darker = busier</small></h4>
+        <div class="table-wrap"><table class="tm-heat"><thead><tr><th></th>${S.hours.map(h => `<th>${hl(h).replace(' ', '<br>')}</th>`).join('')}</tr></thead>
+          <tbody>${S.heat.map(r => `<tr><th>${esc(r.day.slice(0, 3))}</th>${r.cells.map(c => { const pct = Math.round((c.avgOrders / max) * 100);
+            return `<td style="--h:${pct}%" class="${pct > 55 ? 'hot' : ''}" title="${esc(r.day)} ${hl(c.hour)}: ${c.orders} orders over ${r.times} day${r.times === 1 ? '' : 's'} (${money(c.cents)})">${c.avgOrders || ''}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>
+        <div class="tm-cols">
+          <div><h4 class="tm-h">🏆 Best sellers</h4><ol class="tm-list">${S.best.map(p => `<li><b>${esc(p.name)}</b> <span class="num">${p.qty}</span> <small class="muted">${money(p.salesCents)}</small>${peak(p)}</li>`).join('')}</ol></div>
+          <div><h4 class="tm-h">🐢 Worst sellers</h4><ol class="tm-list">${S.worst.map(p => `<li><b>${esc(p.name)}</b> <span class="num">${p.qty}</span> ${p.unsold ? `<small class="tm-chip">not sold</small>` : `<small class="muted">${money(p.salesCents)}</small>`}</li>`).join('')}</ol>
+            <p class="hint">Before dropping an item, check it wasn't sold out or hidden for part of this period.</p></div>
+        </div>
+        <details class="ls-days"><summary>Top items by hour and by day</summary>
+          <div class="table-wrap"><table class="otable"><thead><tr><th>Hour</th><th class="num">Orders</th><th class="num">Sales</th><th>Top items</th></tr></thead>
+            <tbody>${S.byHour.map(h => `<tr><td>${hl(h.hour)}</td><td class="num">${h.orders}</td><td class="num">${money(h.cents)}</td><td>${tops(h.top)}</td></tr>`).join('')}</tbody></table></div>
+          <div class="table-wrap"><table class="otable"><thead><tr><th>Day</th><th class="num">Avg orders</th><th class="num">Avg sales</th><th>Top items</th></tr></thead>
+            <tbody>${S.byWeekday.map(d => `<tr><td>${esc(d.day)}</td><td class="num">${d.avgOrders}</td><td class="num">${money(d.avgCents)}</td><td>${tops(d.top)}</td></tr>`).join('')}</tbody></table></div>
+        </details>`;
+    } catch (err) { $('#tmView').innerHTML = `<p class="note err">${esc(err.message)}</p>`; }
   }
   // ---- supplies per location (Products → Supplies)
   let sup = null;

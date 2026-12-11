@@ -24,6 +24,8 @@ import { reports } from '../lib/staff/rangereports.js';
 import { salesreport, supplies } from '../lib/staff/salesreports.js';
 import { letters } from '../lib/staff/letters.js';
 import { alerts } from '../lib/staff/alerts.js';
+import { push } from '../lib/staff/push.js';
+import { checkLowStock } from '../lib/push.js';
 
 const ROUTES = {
   login:    [['GET', 'POST'], login],
@@ -59,12 +61,14 @@ const ROUTES = {
   payroll:     [['GET', 'POST', 'PUT'], payroll],      // payroll (permission: payroll, confidential)
   salesreport: [['GET', 'POST', 'PUT'], salesreport],       // shift sales reports (pop-up, New Road, store)
   supplies:    [['GET', 'POST', 'PUT'], supplies],          // cups, lids, milk… per location (permission: inventory to change)
+  push:        [['GET', 'POST', 'DELETE'], push],          // phone notifications (low stock)
   alerts:      [['GET', 'POST'], alerts],                   // admin alerts to staff screens (spoken / flashed)
   letters:     [['GET', 'POST', 'PUT', 'DELETE'], letters], // private letters to the owner (employees write; only admins read, with names)
   reports:     [['GET'], reports],                     // sales breakdown, daily cash, shifts, inventory for any dates (Excel / PDF)
 };
 const wrapped = Object.fromEntries(Object.entries(ROUTES).map(([k, [methods, fn]]) => [k, route(methods, async (req, res) => { await ensureSchema(); return fn(req, res); })]));
 
+const STOCK_ACTIONS = new Set(['pos', 'orders', 'payment', 'products', 'stock', 'supplies', 'salesreport']);
 const crossSite = (req) => {
   if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return false;
   const o = req.headers.origin || '';
@@ -75,6 +79,11 @@ export default async function handler(req, res) {
   if (crossSite(req)) { res.setHeader('Cache-Control', 'no-store'); return res.status(403).json({ error: 'Blocked: this request did not come from the staff app.' }); }
   const action = String(req.query.action || '');
   const h = wrapped[action];
+  if (STOCK_ACTIONS.has(action) && req.method !== 'GET') {
+    // anything that can change stock: check for low items before the answer goes out (the server may stop right after)
+    const send = res.json.bind(res);
+    res.json = (o) => { (async () => { if (res.statusCode < 300) await checkLowStock(); send(o); })(); return res; };
+  }
   if (!h) return route(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], () => { throw new HttpError(404, 'Unknown staff action.'); })(req, res);
   return h(req, res);
 }

@@ -1762,3 +1762,25 @@ body.sees-cost .field.cost-col{display:grid}
 .inst-steps{margin:10px 0;padding-left:22px;display:grid;gap:8px;line-height:1.5}
 .inst-note{margin:0 0 12px}
 .is-app .pt-head{padding-top:max(14px,env(safe-area-inset-top))}
+.again-find{display:flex;gap:8px;flex:1 1 260px}
+.again-find input{flex:1;min-width:0;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit}
+.again-msg{flex-basis:100%;color:var(--muted)}
+.again-msg:empty{display:none}
+.tm-box{margin-top:18px}
+.tm-tips{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:12px 0 18px}
+.tm-tip{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border-radius:14px;background:var(--surface);border:1px solid var(--line)}
+.tm-tip small{color:var(--muted);font-weight:600}.tm-tip b{font-size:17px}.tm-tip span{font-size:13.5px;color:var(--muted)}
+.tm-h{margin:16px 0 8px;font-size:15px}
+.tm-heat{border-collapse:separate;border-spacing:3px;font-size:12px;min-width:100%}
+.tm-heat th{font-weight:600;color:var(--muted);text-align:center;padding:2px 4px;white-space:nowrap}
+.tm-heat tbody th{text-align:left}
+.tm-heat td{min-width:34px;height:30px;text-align:center;border-radius:6px;background:color-mix(in srgb,var(--matcha) var(--h),var(--surface));font-variant-numeric:tabular-nums}
+.tm-heat td.hot{color:#fff;font-weight:700}
+.tm-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px}
+.tm-list{margin:0;padding-left:22px;display:grid;gap:6px}
+.tm-list .num{font-weight:700;margin-left:4px}
+.tm-chip{padding:1px 8px;border-radius:999px;background:color-mix(in srgb,#c0392b 14%,var(--card));color:#b03a2e;font-weight:600}
+.push-box{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;margin:0 0 16px;padding:12px 16px;border-radius:16px;background:var(--card);border:1px dashed var(--matcha)}
+.push-box>div:first-child{display:flex;flex-direction:column;gap:2px;flex:1 1 260px}
+.push-box small{color:var(--muted)}
+.push-box .row-btns{margin:0}

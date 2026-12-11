@@ -248,6 +248,10 @@
       <div class="view-head"><h1>Products &amp; stock</h1>
         <div class="seg-tabs" role="group" aria-label="Section"><button type="button" data-ptab="items" aria-pressed="true">Products</button><button type="button" data-ptab="addons" aria-pressed="false">Add-ons</button><button type="button" data-ptab="supplies" aria-pressed="false">Supplies</button><button type="button" data-ptab="log" aria-pressed="false">Stock log</button></div>
       </div>
+      <div class="push-box" id="pushBox" data-perm-box="inventory">
+        <div><b>🔔 Low stock alerts on this phone</b><small id="pushState">Get a notification when a product or supply reaches its "alert below" level, even when the app is closed.</small></div>
+        <div class="row-btns"><button class="btn sm" type="button" id="pushOn">Turn on</button><button class="btn ghost sm" type="button" id="pushTest" hidden>Send a test</button><button class="btn ghost sm" type="button" id="pushOff" hidden>Turn off</button></div>
+      </div>
       <div id="pt-items">
         <div class="filters-bar">
           <div class="field grow"><label for="pq">Search</label><input id="pq" type="search" placeholder="Product name"></div>
@@ -373,6 +377,12 @@
         <div class="row-btns cups-dl"><a class="btn sm" id="lsXlsx" href="#">⬇ Excel</a><a class="btn ghost sm" id="lsPdf" href="#" target="_blank" rel="noopener">⬇ PDF</a></div>
         <div id="lsView"></div>
       </div>
+      <div class="box tm-box" id="tmBox">
+        <div class="view-head" style="margin:0"><div><h3>🕒 Best times &amp; sellers</h3><p class="hint">When you're busy and quiet, and which items sell best and worst. Paid POS and online orders (shift reports have no times, so they're not included).</p></div></div>
+        <div class="rng" id="tmRange"><div class="chips rng-q" role="group" aria-label="Quick dates"><button type="button" data-rq="today" aria-pressed="false">Today</button><button type="button" data-rq="yesterday" aria-pressed="false">Yesterday</button><button type="button" data-rq="week" aria-pressed="false">This week</button><button type="button" data-rq="month" aria-pressed="false">This month</button><button type="button" data-rq="lastmonth" aria-pressed="false">Last month</button></div><div class="rng-d"><label>From<input type="date" data-rf="from"></label><label>To<input type="date" data-rf="to"></label></div></div>
+        <div class="row-btns cups-dl"><a class="btn sm" id="tmXlsx" href="#">⬇ Excel</a><a class="btn ghost sm" id="tmPdf" href="#" target="_blank" rel="noopener">⬇ PDF</a></div>
+        <div id="tmView"></div>
+      </div>
       <div class="box rep-box" id="repBox">
         <div class="view-head" style="margin:0"><div><h3>📑 Reports &amp; downloads</h3><p class="hint">Any day, week, month or dates you choose (business days: 4 AM → 4 AM). Excel or PDF.</p></div></div>
         <div class="rng" id="repRange"><div class="chips rng-q" role="group" aria-label="Quick dates"><button type="button" data-rq="today" aria-pressed="false">Today</button><button type="button" data-rq="yesterday" aria-pressed="false">Yesterday</button><button type="button" data-rq="week" aria-pressed="false">This week</button><button type="button" data-rq="month" aria-pressed="false">This month</button><button type="button" data-rq="lastmonth" aria-pressed="false">Last month</button></div><div class="rng-d"><label>From<input type="date" data-rf="from"></label><label>To<input type="date" data-rf="to"></label></div></div>
@@ -382,6 +392,7 @@
           <div><b>Shifts</b><small>Every shift: who, when, sales, cash counted, over / short</small><span><a class="btn sm" data-rk="shifts" data-fmt="xlsx" href="#">Excel</a><a class="btn ghost sm" data-rk="shifts" data-fmt="pdf" href="#" target="_blank" rel="noopener">PDF</a></span></div>
           <div data-perm-box="finance"><b>Expenses &amp; inventory</b><small>Cash out, business and personal expenses by category, product and supply stock movement</small><span><a class="btn sm" data-rk="expenses" data-fmt="xlsx" href="#">Excel</a><a class="btn ghost sm" data-rk="expenses" data-fmt="pdf" href="#" target="_blank" rel="noopener">PDF</a></span></div>
           <div><b>Sales by location</b><small>Physical store, New Road, pop-up…: POS + online + shift reports, by day, top items</small><span><a class="btn sm" data-rk="locations" data-fmt="xlsx" href="#">Excel</a><a class="btn ghost sm" data-rk="locations" data-fmt="pdf" href="#" target="_blank" rel="noopener">PDF</a></span></div>
+          <div><b>Best times &amp; sellers</b><small>Busiest and quietest hours and days, best and worst sellers, top items per hour</small><span><a class="btn sm" data-rk="times" data-fmt="xlsx" href="#">Excel</a><a class="btn ghost sm" data-rk="times" data-fmt="pdf" href="#" target="_blank" rel="noopener">PDF</a></span></div>
           <div><b>Cups</b><small>Each location, each day: start → received, moved, sold, shift reports, count fixes → end</small><span><a class="btn sm" data-rk="cups" data-fmt="xlsx" href="#">Excel</a><a class="btn ghost sm" data-rk="cups" data-fmt="pdf" href="#" target="_blank" rel="noopener">PDF</a></span></div>
           <div><b>Inventory</b><small>Sold in these dates and stock left now</small><span><a class="btn sm" data-rk="inventory" data-fmt="xlsx" href="#">Excel</a><a class="btn ghost sm" data-rk="inventory" data-fmt="pdf" href="#" target="_blank" rel="noopener">PDF</a></span></div>
           <div><b>Raw data (CSV)</b><small>For your own spreadsheets</small><span class="rep-csv"><a class="linkbtn" data-ex="orders" href="#">All orders</a><a class="linkbtn" data-ex="items" href="#">Item sales</a><a class="linkbtn" data-ex="daily" href="#">Daily totals</a><a class="linkbtn" data-ex="cash" href="#">Cash in/out</a><a class="linkbtn" data-ex="stock" href="#">Stock log</a></span></div>

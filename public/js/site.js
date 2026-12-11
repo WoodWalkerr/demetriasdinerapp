@@ -1028,12 +1028,35 @@
   // ---------- order again (past orders are remembered on this phone) ----------
   const lineName = (l) => `${byId[l.id]?.name || ''}${l.qty > 1 ? ' × ' + l.qty : ''}`;
   const usable = (l) => { const it = byId[l.id]; return it && it.price != null && !it.soldOut; };
+  let againTried = false;
   function renderAgain() {
     const last = history.find(h => h.lines.some(usable));
-    const show = !!last && !cart.length && apiState === 'ready';
-    $('#againBar').hidden = !show;
-    if (show) $('#againBar').innerHTML = `<span>👋 Welcome back! Your last order: <b>${esc(last.lines.filter(usable).map(lineName).join(', '))}</b></span><button class="btn" type="button" data-again="${esc(last.code)}">Order again</button>`;
+    const show = !cart.length && apiState === 'ready';
+    const bar = $('#againBar');
+    if (show && last) {
+      bar.hidden = false;
+      bar.innerHTML = `<span>👋 Welcome back! Your last order: <b>${esc(last.lines.filter(usable).map(lineName).join(', '))}</b></span><button class="btn" type="button" data-again="${esc(last.code)}">Order again</button>`;
+    } else if (show && cat.loyalty?.enabled) {
+      bar.hidden = false;
+      if (!bar.querySelector('#againPhone')) bar.innerHTML = `<span>🔁 Ordered from us before? Type your stamp card number to see your last orders.</span>
+        <form class="again-find" id="againFind"><input id="againPhone" type="tel" inputmode="tel" autocomplete="tel" maxlength="16" placeholder="0917 123 4567" aria-label="Stamp card mobile number"><button class="btn" type="submit">Find</button></form>
+        <small class="again-msg" id="againMsg" role="status"></small>`;
+      if (!againTried && stamp.phone) { againTried = true; findAgain(stamp.phone, true); }
+    } else bar.hidden = true;
   }
+  async function findAgain(v, quiet) {
+    const msg = $('#againMsg');
+    try {
+      const r = await api('/api/orders?again=' + encodeURIComponent(v));
+      const known = new Set(history.map(h => h.code));
+      const add = r.orders.filter(o => !known.has(o.code)).map(o => ({ at: o.at, code: o.code, totalCents: o.totalCents, lines: o.lines.map(l => ({ ...l, key: l.id + '|' + JSON.stringify(l.opts) + '|' + [...l.addons].sort().join(',') })) }));
+      if (add.length) { history = [...history, ...add].sort((a, b) => b.at - a.at).slice(0, 6); ls.set('dd-history', history); }
+      if (!r.orders.length && !quiet && msg) msg.textContent = 'No paid orders found for that number yet.';
+      else if (r.orders.length && !history.some(h => h.lines.some(usable)) && !quiet && msg) msg.textContent = "Those items aren't on the menu right now.";
+      renderAgain();
+    } catch (err) { if (!quiet && msg) msg.textContent = err.message; }
+  }
+  document.addEventListener('submit', e => { if (e.target.id !== 'againFind') return; e.preventDefault(); const v = $('#againPhone').value.trim(); if (v) findAgain(v, false); });
   function orderAgain(code) {
     const h = history.find(x => x.code === code); if (!h) return;
     let added = 0; const skipped = [];
