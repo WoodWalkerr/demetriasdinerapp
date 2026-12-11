@@ -1,7 +1,7 @@
 // Demetria's Diner: makes the website installable ("Add to Home Screen") and opens it with no signal.
 // Always asks the network first, so menus, prices and orders are never stale. Never touches /api/
 // (orders, payments, staff) or anything that isn't a plain GET. Only the customer pages are cached.
-const CACHE = 'dd-v4';
+const CACHE = 'dd-v5';
 const SHELL = ['/', '/css/site.css', '/js/splash.js', '/js/site.js', '/icons/icon-192.png', '/manifest.webmanifest'];
 
 self.addEventListener('install', (e) => {
@@ -40,7 +40,7 @@ self.addEventListener('notificationclick', (e) => {
   if (url.origin !== location.origin) return;
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
     const w = list.find((c) => new URL(c.url).pathname.startsWith('/staff'));
-    if (w) { w.focus(); return w.navigate ? w.navigate(url.href).catch(() => {}) : null; }
+    if (w) { w.postMessage({ type: url.hash === '#low' ? 'low-stock' : 'open', url: url.href }); return w.focus(); } // the app is open: show the list there, no reload
     return self.clients.openWindow(url.href);
   }));
 });

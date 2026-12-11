@@ -254,6 +254,7 @@
   // ===================================================================== tabs
   const TABS = ['board', 'pos', 'orders', 'shift', 'products', 'sales', 'finance', 'settings', 'users', 'activity', 'attendance', 'schedules', 'payroll', 'letters', 'reports'];
   function route() {
+    if (location.hash === '#low') { history.replaceState(null, '', location.pathname); openLow(); } // opened from a low stock notification
     let tab = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'board';
     const link = $(`.tabs a[data-tab="${tab}"]`);
     if (link?.hidden) tab = $$('.tabs a').find(a => !a.hidden)?.dataset.tab || 'board'; // first tab this person may use
@@ -1813,6 +1814,33 @@
   $('#pushOff').onclick = async () => {
     try { const sub = await (await swReg()).pushManager.getSubscription(); if (sub) { await api('/api/staff/push', { method: 'DELETE', body: { endpoint: sub.endpoint } }); await sub.unsubscribe(); } toast('Low stock alerts are off for this device'); pushRefresh(); } catch (err) { fail(err); }
   };
+  // ---- the list a low stock notification opens (scrollable); "Check it now" goes to Products
+  let lowItems = [];
+  async function openLow(tries = 0) {
+    if (!me) { if (tries < 40) setTimeout(() => openLow(tries + 1), 500); return; } // still signing in
+    if (!can('inventory')) return;
+    try { lowItems = (await api('/api/staff/push?low=1')).items; } catch (err) { return fail(err); }
+    const n = lowItems.length;
+    $('#lowCount').textContent = n ? `${n} item${n === 1 ? '' : 's'} at or below the alert level` : 'Low stock';
+    $('#lowList').innerHTML = n ? lowItems.map(x => `<li class="${x.left <= 0 ? 'out' : ''}">
+        <div><b>${esc(x.name)}</b>${x.location ? ` <small class="loc-chip">📍 ${esc(x.location)}</small>` : ''}<small class="muted">${x.kind === 'supply' ? 'Supply' : 'Product'} · alert at ${x.alertAt}${x.unit ? ' ' + esc(x.unit) : ''}</small></div>
+        <span class="low-left">${x.left <= 0 ? (x.kind === 'supply' ? 'None left' : 'Out') : `${x.left}${x.unit ? ' ' + esc(x.unit) : ''} left`}</span></li>`).join('')
+      : '<li class="ok"><div><b>✅ Nothing is low right now</b><small class="muted">Someone may have restocked already.</small></div></li>';
+    $('#lowGo').hidden = !n;
+    if (!$('#lowDlg').open) $('#lowDlg').showModal();
+  }
+  const closeLow = () => $('#lowDlg').close();
+  $('#lowClose').onclick = closeLow; $('#lowLater').onclick = closeLow;
+  $('#lowGo').onclick = () => {
+    closeLow();
+    const prods = lowItems.some(x => x.kind === 'product');
+    location.hash = '#products';
+    setTimeout(() => {
+      const t = $(`[data-ptab="${prods ? 'items' : 'supplies'}"]`); if (t) t.click();
+      if (prods && $('#plow') && !$('#plow').checked) { $('#plow').checked = true; $('#plow').dispatchEvent(new Event('input', { bubbles: true })); }
+    }, 50);
+  };
+  if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data?.type === 'low-stock') openLow(); });
   // ---- best times & sellers (Dashboard)
   const tmR = rangeBox($('#tmRange'), () => loadTimes(), 'month');
   let tmSeq = 0;
