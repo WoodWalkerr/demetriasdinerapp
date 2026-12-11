@@ -668,6 +668,7 @@
     $('#pyLabel').textContent = P.label; $('#pyPay').textContent = ` · pay date ${aDate(P.payDate)} (${P.short})`;
     $('#pyStatus').className = `att-chip ${fin ? 'ok' : 'warn'}`; $('#pyStatus').textContent = fin ? `🔒 Finalized ${py.finalizedAt ? new Date(py.finalizedAt).toLocaleDateString('en-PH') : ''}` : py.complete ? 'Draft: ready to finalize' : 'Draft: period not over yet';
     $('#pyFinal').hidden = fin; $('#pyReopen').hidden = !fin; $('#pyFinal').disabled = !py.complete;
+    $('#pyMail').hidden = !fin || !py.employees.length;
     const q = `/api/staff/payroll?period=${P.id}`;
     $('#pyXlsx').href = `${q}&format=xlsx`; $('#pyPdf').href = `${q}&format=pdf`; $('#pyPrint').href = `${q}&format=pdf&inline=1`;
     const flagged = py.employees.filter(e => e.calc.flags.length);
@@ -681,10 +682,44 @@
         <td class="num">${c.daysWorked}</td><td class="num"><small>${esc(pyRateShort(c.rate))}</small></td><td class="num">${peso(c.basicCents)}</td>
         <td class="num">${peso(c.otCents)}<br><small class="hint">${pyHrs(c.otMin)}h × ${peso(c.otRateCents)}</small></td><td class="num">${peso(c.addCents)}</td><td class="num">−${peso(c.totalDeductCents - (c.damageCents || 0))}</td><td class="num">${c.damageCents ? '−' + peso(c.damageCents) : '—'}</td>
         <td class="num"><b>${peso(c.netCents)}</b></td>
-        <td><a class="linkbtn" href="/api/staff/payroll?period=${P.id}&format=pdf&user=${esc(user.id)}&inline=1" target="_blank" rel="noopener">Payslip</a></td></tr>
+        <td><a class="linkbtn" href="/api/staff/payroll?period=${P.id}&format=pdf&user=${esc(user.id)}&inline=1" target="_blank" rel="noopener">Payslip</a>${pyMailed(user.id)}</td></tr>
       ${pyOpen.has(user.id) ? `<tr class="py-detail"><td colspan="10">${pyDetail(user, c, dtr, fin)}</td></tr>` : ''}`).join('') || '<tr><td colspan="10" class="hint">Nobody to pay in this period. Set daily rates below, and make sure employees record attendance.</td></tr>';
     $('#pyFoot').innerHTML = py.employees.length ? `<tr><td><b>Total</b></td><td class="num">${T.daysWorked || 0}</td><td></td><td class="num">${peso(T.basicCents)}</td><td class="num">${peso(T.otCents)}<br><small class="hint">${pyHrs(T.otMin || 0)}h</small></td><td class="num">${peso(T.addCents)}</td><td class="num">−${peso((T.totalDeductCents || 0) - (T.damageCents || 0))}</td><td class="num">${T.damageCents ? '−' + peso(T.damageCents) : '—'}</td><td class="num"><b>${peso(T.netCents)}</b></td><td></td></tr>` : '';
   }
+  const pyMailed = (id) => { const s = py.mail?.sent?.[id]; if (!s) return ''; return s.error ? '<br><small class="bad-t" title="' + esc(s.error) + '">✉️ not sent</small>' : `<br><small class="muted">✉️ emailed ${new Date(s.at).toLocaleDateString('en-PH', { month: 'short', day: 'numeric' })}</small>`; };
+  // ---- email payslips: pick who, each gets only their own PDF
+  let pmPick = new Set();
+  function pmDraw() {
+    const M = py.mail || { emails: {}, sent: {} };
+    $('#pmList').innerHTML = py.employees.map(({ user }) => {
+      const to = M.emails[user.id], s = M.sent[user.id];
+      const note = !to ? '<small class="bad-t">No email. Add it in Users → Edit.</small>' : s && !s.error ? `<small class="em-got">✓ sent ${new Date(s.at).toLocaleDateString('en-PH', { month: 'short', day: 'numeric' })}</small>` : s?.error ? `<small class="bad-t">Last try failed</small>` : '';
+      return `<li${to ? '' : ' class="got"'}><label><input type="checkbox" data-pm="${esc(user.id)}"${!to ? ' disabled' : pmPick.has(user.id) ? ' checked' : ''}>
+        <span><b>${esc(user.name)}</b>${to ? ` <small class="muted">${esc(to)}</small>` : ''}</span>${note}</label></li>`;
+    }).join('');
+    const n = pmPick.size;
+    $('#pmSend').textContent = n ? `Email ${n} payslip${n === 1 ? '' : 's'}` : 'Pick who gets it'; $('#pmSend').disabled = !n || !M.ready;
+    $('#pmHint').innerHTML = !M.ready ? "⚠️ Email isn't set up yet: add <code>RESEND_API_KEY</code> and <code>NEWS_FROM</code> (your own domain) in Vercel." : `${esc(py.period.label)} · pay date ${esc(aDate(py.period.payDate))}. Already sent? Tick them again to resend.`;
+  }
+  $('#pyMail').onclick = () => {
+    const M = py.mail || { emails: {}, sent: {} };
+    pmPick = new Set(py.employees.map(e => e.user.id).filter(id => M.emails[id] && !(M.sent[id] && !M.sent[id].error)));
+    pmDraw(); $('#pmDlg').showModal();
+  };
+  $('#pmList').addEventListener('change', e => { const c = e.target.closest('[data-pm]'); if (!c) return; c.checked ? pmPick.add(c.dataset.pm) : pmPick.delete(c.dataset.pm); pmDraw(); });
+  $('#pmAll').onclick = () => { py.employees.forEach(e => { if (py.mail?.emails[e.user.id]) pmPick.add(e.user.id); }); pmDraw(); };
+  $('#pmNone').onclick = () => { pmPick.clear(); pmDraw(); };
+  $('#pmClose').onclick = $('#pmCancel').onclick = () => $('#pmDlg').close();
+  $('#pmSend').onclick = async () => {
+    const users = [...pmPick]; if (!users.length) return;
+    if (!confirm(`Email ${users.length} payslip${users.length === 1 ? '' : 's'} for ${py.period.label}?\nEach person gets only their own.`)) return;
+    $('#pmSend').disabled = true; $('#pmSend').textContent = 'Sending…';
+    try {
+      const r = await api('/api/staff/payroll', { method: 'POST', body: { period: py.period.id, action: 'email', users } });
+      py = r.payroll; renderPayroll(); $('#pmDlg').close();
+      toast(r.failed ? `Sent ${r.sent}. ${r.failed} didn't go out: ${r.error}` : `✅ Emailed ${r.sent} payslip${r.sent === 1 ? '' : 's'}${r.skipped.length ? ` · no email: ${r.skipped.join(', ')}` : ''}`);
+    } catch (err) { fail(err); pmDraw(); }
+  };
   const pyOwn = (note, autoNote) => (note && note !== autoNote && note !== 'Set by admin' ? note : '');
   const pyHrs = (m) => Math.round((m || 0) / 60 * 100) / 100;
   const PY_KINDS = { add: ['+ Addition', 'e.g. Allowance, Holiday pay'], deduct: ['− Deduction', 'e.g. SSS, Cash advance'], damage: ['Damage', 'e.g. Broke 2 glass mugs'] };
@@ -1842,7 +1877,7 @@
     try { const sub = await (await swReg()).pushManager.getSubscription(); if (sub) { await api('/api/staff/push', { method: 'DELETE', body: { endpoint: sub.endpoint } }); await sub.unsubscribe(); } toast('Notifications are off for this phone'); pushRefresh(); } catch (err) { fail(err); }
   };
   // ===================================================================== EMAILS to newsletter subscribers (block builder)
-  let em = null, emCur = null, emDirty = false, emPrevT = null, emDrag = null;
+  let em = null, emCur = null, emDirty = false, emPrevT = null, emDrag = null, emPeople = [], emPick = new Set();
   const EM_LABEL = { title: '🔠 Title', text: '📝 Text', image: '🖼️ Image', product: '🥤 Product', promo: '🏷️ Promo code', button: '🔘 Button', divider: '➖ Divider' };
   const emNewBlock = (type) => ({ title: { type, text: '' }, text: { type, text: '' }, image: { type, src: '', alt: '', link: '' },
     product: { type, id: em?.products[0]?.id || '' }, promo: { type, code: em?.codes[0]?.code || '', note: '' }, button: { type, text: 'Order now', url: '/#menu' }, divider: { type } }[type]);
@@ -1854,22 +1889,24 @@
       : `⚠️ <b>You can only send tests to yourself for now.</b> The sender is Resend's test address (${esc(em.from)}), which only reaches your own Resend inbox. To email customers: verify your domain in Resend, then set <code>NEWS_FROM</code> in Vercel, e.g. <code>Demetria's Diner &lt;hello@yourdomain.com&gt;</code>.`;
     $('#emWelcomeState').textContent = em.welcome.on ? `On · sent to ${em.welcome.sentCount}` : 'Off';
     $('#emWelcome').classList.toggle('on', em.welcome.on);
-    $('#emList').innerHTML = em.emails.map(e => `<button type="button" class="em-item${emCur?.id === e.id ? ' cur' : ''}" data-em="${esc(e.id)}"><b>${esc(e.subject || '(no subject)')}</b>
+    $('#emList').innerHTML = em.emails.map(e => `<button type="button" class="em-item${emCur?.id === e.id ? ' cur' : ''}" data-em="${esc(e.id)}"><b>${e.audience === 'staff' ? '<span class="em-tag">🧑‍🍳 Team</span> ' : ''}${esc(e.subject || '(no subject)')}</b>
       <small>${e.status === 'sent' ? `✅ Sent to ${e.sentCount} · ${esc(aDate(new Date(e.sentAt).toISOString().slice(0, 10)))}` : e.status === 'sending' ? '⏳ Sending…' : '📝 Draft'}</small></button>`).join('') || '<p class="hint">No emails yet.</p>';
     $('#emWelcome').classList.toggle('cur', emCur?.id === 'welcome');
     if (!keep) { emCur = null; $('#emEdit').hidden = true; $('#emEmpty').hidden = false; }
   }
   function emOpen(c) {
-    emCur = { id: c.id || null, subject: c.subject || '', blocks: (c.blocks || []).map(b => ({ ...b })), status: c.status || 'draft', sentCount: c.sentCount || 0 };
+    emCur = { id: c.id || null, audience: c.audience === 'staff' ? 'staff' : 'customers', subject: c.subject || '', preheader: c.preheader || '', blocks: (c.blocks || []).map(b => ({ ...b })), status: c.status || 'draft', sentCount: c.sentCount || 0 };
     emDirty = false;
     $('#emEdit').hidden = false; $('#emEmpty').hidden = true;
-    $('#emSubject').value = emCur.subject;
+    $('#emSubject').value = emCur.subject; $('#emPre').value = emCur.preheader;
     const welcome = emCur.id === 'welcome', locked = emCur.status === 'sent' || emCur.status === 'sending';
     $('#emWelcomeRow').hidden = !welcome; $('#emWelcomeOn').checked = !!em.welcome.on;
+    $('#emAud').hidden = welcome; $$('#emAud input').forEach(r => { r.checked = r.value === emCur.audience; r.disabled = locked || (!em.canSend && r.value === 'staff'); });
     $('#emStatus').textContent = welcome ? '' : locked ? `Sent to ${emCur.sentCount}` : emCur.id ? 'Draft' : 'New';
-    $('#emSend').hidden = welcome || locked || !em.canSend; $('#emSend').textContent = `Send to ${em.subscribers} subscriber${em.subscribers === 1 ? '' : 's'}`;
+    $('#emSend').hidden = welcome || emCur.status === 'sending' || !em.canSend; $('#emWho').hidden = $('#emSend').hidden;
+    if (!$('#emSend').hidden) emLoadPeople();
     $('#emCopy').hidden = !locked; $('#emDel').hidden = welcome || !emCur.id || locked; $('#emSave').hidden = locked;
-    $('#emSubject').disabled = locked; $('#emPalette').hidden = locked; $('.em-help').hidden = locked;
+    $('#emSubject').disabled = locked; $('#emPre').disabled = locked; $('#emPalette').hidden = locked; $('.em-help').hidden = locked;
     $$('.em-item').forEach(x => x.classList.toggle('cur', (x.dataset.em || (x.id === 'emWelcome' ? 'welcome' : '')) === emCur.id));
     emRender(); emPreview(true);
   }
@@ -1898,7 +1935,7 @@
   async function emPreview(now) {
     clearTimeout(emPrevT);
     emPrevT = setTimeout(async () => {
-      try { const { html } = await api('/api/staff/emails', { method: 'POST', body: { action: 'preview', subject: emCur.subject, blocks: emCur.blocks } }); $('#emPreview').srcdoc = html; }
+      try { const { html } = await api('/api/staff/emails', { method: 'POST', body: { action: 'preview', audience: emCur.audience, subject: emCur.subject, preheader: emCur.preheader, blocks: emCur.blocks } }); $('#emPreview').srcdoc = html; }
       catch (err) { $('#emPreview').srcdoc = `<p style="font:14px sans-serif;color:#b00;padding:12px">${esc(err.message)}</p>`; }
     }, now ? 0 : 500);
   }
@@ -1912,6 +1949,34 @@
     try { emOpen(await api(`/api/staff/emails?id=${encodeURIComponent(it.dataset.em)}`)); } catch (err) { fail(err); }
   });
   $('#emSubject').addEventListener('input', () => { emCur.subject = $('#emSubject').value; emChanged(); });
+  $('#emPre').addEventListener('input', () => { emCur.preheader = $('#emPre').value; emChanged(); });
+  $('#emAud').addEventListener('change', e => { const r = e.target.closest('input[name="emAud"]'); if (!r) return; emCur.audience = r.value; emChanged(); if (!$('#emWho').hidden) emLoadPeople(); });
+  // ---- who gets it: everyone ticked to start; people who already got this email can't be picked again
+  async function emLoadPeople() {
+    $('#emWhoList').innerHTML = '<li class="hint">Loading…</li>';
+    let r; try { r = await api(`/api/staff/emails?people=${encodeURIComponent(emCur.id || '')}&aud=${emCur.audience}`); } catch (err) { return fail(err); }
+    emPeople = r.people;
+    $('#emWhoMissing').hidden = !r.missing;
+    $('#emWhoMissing').textContent = r.missing ? `${r.missing} ${r.missing === 1 ? 'person on your team has' : 'people on your team have'} no email yet. Add it in Users → Edit.` : '';
+    emPick = new Set(emPeople.filter(p => !p.got).map(p => p.email)); $('#emWhoFind').value = ''; emWho();
+  }
+  function emWho() {
+    const q = $('#emWhoFind').value.trim().toLowerCase(), left = emPeople.filter(p => !p.got), got = emPeople.length - left.length;
+    $('#emWhoList').innerHTML = emPeople.filter(p => !q || p.email.includes(q) || p.name.toLowerCase().includes(q)).map(p => `<li${p.got ? ' class="got"' : ''}><label>
+        <input type="checkbox" data-who="${esc(p.email)}"${p.got ? ' disabled checked' : emPick.has(p.email) ? ' checked' : ''}>
+        <span>${emCur.audience === 'staff' ? `<b>${esc(p.name)}</b> <small class="muted">${esc(p.email)}</small>` : `<b>${esc(p.email)}</b>${p.name ? ` <small class="muted">${esc(p.name)}</small>` : ''}`}</span>${p.got ? '<small class="em-got">✓ got it</small>' : ''}</label></li>`).join('')
+      || `<li class="hint">${emPeople.length ? 'No one matches.' : emCur.audience === 'staff' ? 'No one on your team has an email yet. Add it in Users → Edit.' : 'No subscribers yet.'}</li>`;
+    const n = emPick.size, more = emCur.status === 'sent';
+    $('#emWhoSum').textContent = `· ${n} of ${left.length} picked${got ? ` · ${got} already got it` : ''}`;
+    const staff = emCur.audience === 'staff';
+    $('#emSend').textContent = !left.length ? (emPeople.length ? 'Everyone got it' : staff ? 'No team emails yet' : 'No subscribers yet') : n ? `Send to ${n}${more ? ' more' : ''} ${n === 1 ? (staff ? 'employee' : 'person') : staff ? 'employees' : n === left.length && !more ? 'subscribers' : 'people'}` : 'Pick who gets it';
+    $('#emSend').disabled = !n;
+  }
+  $('#emWhoFind').addEventListener('input', emWho);
+  $('#emWhoList').addEventListener('change', e => { const c = e.target.closest('[data-who]'); if (!c) return; c.checked ? emPick.add(c.dataset.who) : emPick.delete(c.dataset.who); emWho(); });
+  const emShown = () => $$('#emWhoList [data-who]:not(:disabled)').map(c => c.dataset.who);
+  $('#emWhoAll').onclick = () => { emShown().forEach(e => emPick.add(e)); emWho(); };
+  $('#emWhoNone').onclick = () => { emShown().forEach(e => emPick.delete(e)); emWho(); };
   $('#emPalette').addEventListener('click', e => { const b = e.target.closest('[data-add]'); if (b) emInsert(b.dataset.add); });
   $('#emBlocks').addEventListener('input', e => {
     const f = e.target.closest('[data-f]'), li = e.target.closest('[data-i]'); if (!f || !li) return;
@@ -1958,7 +2023,7 @@
   });
   document.addEventListener('dragend', emDragEnd);
   async function emSave(quiet) {
-    const r = await api('/api/staff/emails', { method: 'POST', body: { action: 'save', id: emCur.id, subject: emCur.subject, blocks: emCur.blocks } });
+    const r = await api('/api/staff/emails', { method: 'POST', body: { action: 'save', id: emCur.id, audience: emCur.audience, subject: emCur.subject, preheader: emCur.preheader, blocks: emCur.blocks } });
     emCur.id = r.id; emDirty = false; if (!quiet) toast('Saved');
     await loadEmails(true); if (emCur.id === 'welcome') em.welcome = { ...em.welcome, subject: r.subject, blocks: r.blocks };
     $('#emDel').hidden = emCur.id === 'welcome'; $('#emStatus').textContent = emCur.id === 'welcome' ? '' : 'Draft';
@@ -1972,15 +2037,17 @@
   };
   $('#emSend').onclick = async () => {
     try {
+      const to = [...emPick], more = emCur.status === 'sent';
+      if (!to.length) return;
       if (emDirty || !emCur.id) await emSave(true);
-      if (!confirm(`Send "${emCur.subject}" to ${em.subscribers} subscriber${em.subscribers === 1 ? '' : 's'} now?\n\nThis can't be undone. Send yourself a test first if you haven't.`)) return;
+      if (!confirm(`Send "${emCur.subject}" to ${to.length} ${emCur.audience === 'staff' ? (to.length === 1 ? 'employee' : 'employees') : to.length === 1 ? 'person' : 'people'} now?\n\nThis can't be undone. Send yourself a test first if you haven't.`)) return;
       $('#emSend').disabled = true; $('#emSend').textContent = 'Sending…';
-      const r = await api('/api/staff/emails', { method: 'POST', body: { action: 'send', id: emCur.id } });
-      toast(r.failed ? `Sent to ${r.sent}. ${r.failed} didn't go out: ${r.error}` : `✅ Sent to ${r.sent} subscriber${r.sent === 1 ? '' : 's'}`);
+      const r = await api('/api/staff/emails', { method: 'POST', body: { action: 'send', id: emCur.id, to, retry: more } });
+      toast(r.failed ? `Sent to ${r.sent}. ${r.failed} didn't go out: ${r.error}` : `✅ Sent to ${r.sent} ${emCur.audience === 'staff' ? 'employee' : 'subscriber'}${r.sent === 1 ? '' : 's'}`);
       await loadEmails(true); emOpen(await api(`/api/staff/emails?id=${encodeURIComponent(emCur.id)}`));
     } catch (err) { fail(err); } finally { $('#emSend').disabled = false; }
   };
-  $('#emCopy').onclick = () => emOpen({ subject: emCur.subject, blocks: emCur.blocks });
+  $('#emCopy').onclick = () => emOpen({ audience: emCur.audience, subject: emCur.subject, preheader: emCur.preheader, blocks: emCur.blocks });
   $('#emDel').onclick = async () => {
     if (!confirm('Delete this draft?')) return;
     try { await api('/api/staff/emails', { method: 'DELETE', body: { id: emCur.id } }); emDirty = false; await loadEmails(); toast('Deleted'); } catch (err) { fail(err); }
@@ -3210,7 +3277,7 @@
   async function loadUsers() { try { usersData = await api('/api/staff/users'); renderUsers(); } catch (e) { fail(e); } }
   function renderUsers() {
     $('#userRows').innerHTML = usersData.users.map(u => `<tr><td><b>${esc(u.name)}</b>${u.id === me.user.id ? ' <small class="hint">(you)</small>' : ''}${u.mustChangePassword ? ' <small class="att-chip warn" title="Still using the temporary password you gave them">temporary password</small>' : ''}</td><td class="mono">${esc(u.username)}</td>
-      <td>${esc(usersData.roles[u.role]?.label || u.role)}</td><td class="perm-chips">${u.perms.map(p => `<span>${esc(p.replace('_', ' '))}</span>`).join('')}${u.shiftReport ? '<span class="loc-chip">🧾 shift report</span>' : ''}${(usersData.restrictedLocations || []).filter(l => u.role === 'admin' || (u.locs || []).includes(l.key)).map(l => `<span class="loc-chip">📍 ${esc(l.name)}</span>`).join('')}</td>
+      <td>${esc(usersData.roles[u.role]?.label || u.role)}</td><td class="perm-chips">${u.perms.map(p => `<span>${esc(p.replace('_', ' '))}</span>`).join('')}${u.shiftReport ? '<span class="loc-chip">🧾 shift report</span>' : ''}${u.email ? '<span class="loc-chip">✉️ email</span>' : ''}${(usersData.restrictedLocations || []).filter(l => u.role === 'admin' || (u.locs || []).includes(l.key)).map(l => `<span class="loc-chip">📍 ${esc(l.name)}</span>`).join('')}</td>
       <td>${u.active ? '<span class="pill paid">Active</span>' : '<span class="pill cancelled">Off</span>'}</td><td class="when">${u.lastLogin ? fmtDT(u.lastLogin) : 'never'}</td>
       <td><button class="linkbtn" type="button" data-edit-user="${esc(u.id)}">Edit</button></td></tr>`).join('');
   }
@@ -3229,6 +3296,7 @@
     const RL = usersData.restrictedLocations || [];
     $('#udLocs').hidden = !(me.user.role === 'admin' && RL.length);
     $('#udSr').hidden = me.user.role !== 'admin'; // only an admin hands out shift sales reports
+    $('#udEmailBox').hidden = me.user.role !== 'admin'; $('#udEmail').value = u?.email || ''; // payslips go there, so only an admin sets it
     $('#udSrOn').checked = !!(u && (u.role === 'admin' || u.shiftReport)); $('#udSrOn').disabled = u?.role === 'admin';
     $('#udLocList').innerHTML = RL.map(l => `<label><input type="checkbox" value="${esc(l.key)}" ${u && (u.role === 'admin' || (u.locs || []).includes(l.key)) ? 'checked' : ''} ${u?.role === 'admin' ? 'disabled' : ''}> ${esc(l.name)}${u?.role === 'admin' ? ' <small class="hint">(admins always)</small>' : ''}</label>`).join('');
     $('#udDelete').hidden = !u || u.id === me.user.id; $('#udDelete').textContent = 'Delete account'; delete $('#udDelete').dataset.armed;
@@ -3244,6 +3312,7 @@
     if ($('#udPass').value) body.password = $('#udPass').value;
     if (!$('#udLocs').hidden) body.locs = [...document.querySelectorAll('#udLocList input:checked:not(:disabled)')].map(i => i.value);
     if (!$('#udSr').hidden && !$('#udSrOn').disabled) body.shiftReport = $('#udSrOn').checked;
+    if (!$('#udEmailBox').hidden) body.email = $('#udEmail').value.trim();
     try {
       if (editUser) await api('/api/staff/users', { method: 'PUT', body: { id: editUser.id, ...body } });
       else { if (!body.password) throw new Error('Set a password for the new account.'); await api('/api/staff/users', { method: 'POST', body }); }

@@ -810,6 +810,7 @@
         </div>
         <div class="row-btns">
           <button class="btn" type="button" id="pyFinal">Finalize</button>
+          <button class="btn" type="button" id="pyMail" hidden>📧 Email payslips</button>
           <button class="btn ghost" type="button" id="pyReopen" hidden>Reopen</button>
           <a class="btn ghost" id="pyPrint" href="#" target="_blank" rel="noopener">🖨️ Print summary</a>
           <a class="btn ghost" id="pyXlsx" href="#" download>📊 Excel</a>
@@ -855,7 +856,7 @@
 
   <section class="view" id="view-emails" aria-label="Emails to subscribers" hidden>
     <div class="wrap">
-      <div class="view-head"><div><h1>✉️ Emails</h1><p class="hint">Build an email from blocks, see it as your customers will, send yourself a test, then send it to everyone on your newsletter list. Every email has the person's own unsubscribe link.</p></div></div>
+      <div class="view-head"><div><h1>✉️ Emails</h1><p class="hint">Build an email from blocks, send yourself a test, then send it to your <b>customers</b> (newsletter subscribers, each with their own unsubscribe link) or your <b>employees</b> (team members with an email in Users).</p></div></div>
       <div id="emSetup" class="note-box" hidden></div>
       <div class="em-grid">
         <aside class="em-side box">
@@ -866,10 +867,16 @@
         </aside>
         <div class="em-main">
           <div class="box em-edit" id="emEdit" hidden>
+            <div class="em-aud" id="emAud" role="radiogroup" aria-label="Who is this email for">
+              <span class="em-aud-l">Send to</span>
+              <label><input type="radio" name="emAud" value="customers" checked><span>👥 Customers <small>newsletter subscribers</small></span></label>
+              <label><input type="radio" name="emAud" value="staff"><span>🧑‍🍳 Employees <small>your team</small></span></label>
+            </div>
             <div class="em-top">
               <div class="field" style="flex:1"><label for="emSubject">Subject</label><input id="emSubject" maxlength="120" placeholder="e.g. New: Strawberry Matcha 🍓 + 10% off this week"></div>
               <span class="em-status" id="emStatus"></span>
             </div>
+            <div class="field"><label for="emPre">Preview text <small class="muted" style="text-transform:none;letter-spacing:0">(optional · the grey line shown after the subject in the inbox)</small></label><input id="emPre" maxlength="150" placeholder="e.g. Only this week: 10% off any matcha drink with code HELLO10"></div>
             <label class="switchrow em-wsw" id="emWelcomeRow" hidden><input type="checkbox" class="toggle" id="emWelcomeOn"> Send this automatically to everyone who signs up (once per person)</label>
             <p class="hint em-help">Drag a block into the email, or tap it to add it at the end. Drag ⠿ to move a block, or use ↑ ↓.</p>
             <div class="em-palette" id="emPalette" role="group" aria-label="Add a block">
@@ -878,6 +885,13 @@
             <div class="em-work">
               <ol class="em-blocks" id="emBlocks" aria-label="Blocks in this email"></ol>
               <div class="em-prev"><p class="side-h" style="padding:0">Preview</p><iframe id="emPreview" title="Email preview" sandbox="" loading="lazy"></iframe></div>
+            </div>
+            <div class="em-who" id="emWho" hidden>
+              <div class="em-who-h"><b>Who gets it</b> <span id="emWhoSum" class="muted"></span></div>
+              <div class="em-who-tools"><input type="search" id="emWhoFind" placeholder="Search email or name" aria-label="Search people">
+                <button type="button" class="linkbtn" id="emWhoAll">Select all</button><button type="button" class="linkbtn" id="emWhoNone">Select none</button></div>
+              <ul class="em-who-list" id="emWhoList"></ul>
+              <p class="hint" id="emWhoMissing" hidden></p>
             </div>
             <div class="em-actions">
               <button class="btn" type="button" id="emSave">Save</button>
@@ -1063,6 +1077,16 @@
   </div>
 </dialog>
 
+<dialog id="pmDlg" class="pm-dlg" aria-labelledby="pmTitle">
+  <div class="dlg-body">
+    <div class="qr-head"><h3 id="pmTitle">📧 Email payslips</h3><button class="x" type="button" id="pmClose" aria-label="Close">×</button></div>
+    <p class="hint" id="pmHint"></p>
+    <div class="em-who-tools"><button type="button" class="linkbtn" id="pmAll">Select all</button><button type="button" class="linkbtn" id="pmNone">Select none</button></div>
+    <ul class="em-who-list pm-list" id="pmList"></ul>
+    <p class="hint">Each person gets only <b>their own</b> payslip, as a PDF. The email itself shows no amounts.</p>
+    <div class="dlg-foot"><button class="btn ghost" type="button" id="pmCancel">Cancel</button><button class="btn" type="button" id="pmSend">Send</button></div>
+  </div>
+</dialog>
 <dialog id="userDlg" aria-labelledby="udTitle">
   <form class="dlg" id="userForm" novalidate>
     <div class="qr-head"><h3 id="udTitle">Add staff</h3><button class="x" type="button" id="udClose" aria-label="Close">×</button></div>
@@ -1074,6 +1098,7 @@
       <div class="field"><label for="udPass" id="udPassL">Password</label><input id="udPass" type="text" maxlength="100" autocomplete="new-password" placeholder="at least 8 characters"></div>
       <div class="field"><label for="udRole">Role</label><select id="udRole"><option value="employee">Employee (time in / out only)</option><option value="cashier">Cashier</option><option value="manager">Manager</option><option value="admin">Admin (everything)</option></select></div>
     </div>
+    <div class="field" id="udEmailBox" hidden><label for="udEmail">Email <span class="muted">(optional · for payslips and team emails)</span></label><input id="udEmail" type="email" maxlength="120" autocapitalize="none" spellcheck="false" placeholder="name@gmail.com"></div>
     <fieldset class="perm-list" id="udPerms"><legend>Can do</legend></fieldset>
       <fieldset class="ud-locs" id="udSr" hidden><legend>🧾 Shift sales report</legend><label class="ud-sr"><input type="checkbox" id="udSrOn"> Can fill in shift sales reports in their portal</label><p class="hint">Only people you tick here see the Report tab. Admins always can.</p></fieldset>
       <fieldset class="ud-locs" id="udLocs" hidden><legend>📍 Admin-only locations</legend><p class="hint">Only admins can use these (shift reports, POS, reports) unless you tick a person here.</p><div id="udLocList"></div></fieldset>
