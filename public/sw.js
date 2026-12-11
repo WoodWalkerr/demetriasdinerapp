@@ -1,7 +1,7 @@
 // Demetria's Diner: makes the website installable ("Add to Home Screen") and opens it with no signal.
 // Always asks the network first, so menus, prices and orders are never stale. Never touches /api/
 // (orders, payments, staff) or anything that isn't a plain GET. Only the customer pages are cached.
-const CACHE = 'dd-v5';
+const CACHE = 'dd-v6';
 const SHELL = ['/', '/css/site.css', '/js/splash.js', '/js/site.js', '/icons/icon-192.png', '/manifest.webmanifest'];
 
 self.addEventListener('install', (e) => {
@@ -26,7 +26,7 @@ self.addEventListener('fetch', (e) => {
   );
 });
 
-// Staff phone notifications (low stock): shown even when the app is closed; tapping opens the staff app.
+// Phone notifications (staff alerts, and customers' "your order is ready"): shown even when the site is closed.
 self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data ? e.data.text() : '' }; }
@@ -38,9 +38,11 @@ self.addEventListener('notificationclick', (e) => {
   e.notification.close();
   const url = new URL((e.notification.data && e.notification.data.url) || '/staff', location.origin);
   if (url.origin !== location.origin) return;
+  const staff = url.pathname.startsWith('/staff');
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
-    const w = list.find((c) => new URL(c.url).pathname.startsWith('/staff'));
-    if (w) { w.postMessage({ type: url.hash === '#low' ? 'low-stock' : 'open', url: url.href }); return w.focus(); } // the app is open: show the list there, no reload
+    const w = list.find((c) => { const p = new URL(c.url).pathname; return staff ? p.startsWith('/staff') : !p.startsWith('/staff') && !p.startsWith('/portal'); });
+    if (w && staff) { w.postMessage({ type: url.hash === '#low' ? 'low-stock' : 'open', url: url.pathname + url.hash }); return w.focus(); } // the app is open: no reload
+    if (w) return w.focus(); // the customer's order page is already open and refreshes by itself
     return self.clients.openWindow(url.href);
   }));
 });

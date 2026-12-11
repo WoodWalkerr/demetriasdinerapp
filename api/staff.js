@@ -23,8 +23,11 @@ import { payroll } from '../lib/staff/payroll.js';
 import { reports } from '../lib/staff/rangereports.js';
 import { salesreport, supplies } from '../lib/staff/salesreports.js';
 import { letters } from '../lib/staff/letters.js';
+import { emails } from '../lib/staff/emails.js';
 import { alerts } from '../lib/staff/alerts.js';
 import { push } from '../lib/staff/push.js';
+import { closing } from '../lib/staff/closing.js';
+import { backup } from '../lib/staff/backup.js';
 import { checkLowStock } from '../lib/push.js';
 
 const ROUTES = {
@@ -61,8 +64,11 @@ const ROUTES = {
   payroll:     [['GET', 'POST', 'PUT'], payroll],      // payroll (permission: payroll, confidential)
   salesreport: [['GET', 'POST', 'PUT'], salesreport],       // shift sales reports (pop-up, New Road, store)
   supplies:    [['GET', 'POST', 'PUT'], supplies],          // cups, lids, milk… per location (permission: inventory to change)
-  push:        [['GET', 'POST', 'DELETE'], push],          // phone notifications (low stock)
+  push:        [['GET', 'POST', 'PUT', 'DELETE'], push],   // phone notifications (orders, low stock, reports, letters)
+  closing:     [['GET'], closing],                     // end-of-day checklist (permission: sales)
+  backup:      [['GET'], backup],                      // full Excel backup for any dates (admins only)
   alerts:      [['GET', 'POST'], alerts],                   // admin alerts to staff screens (spoken / flashed)
+  emails:      [['GET', 'POST', 'DELETE'], emails],        // emails to newsletter subscribers + the welcome email
   letters:     [['GET', 'POST', 'PUT', 'DELETE'], letters], // private letters to the owner (employees write; only admins read, with names)
   reports:     [['GET'], reports],                     // sales breakdown, daily cash, shifts, inventory for any dates (Excel / PDF)
 };

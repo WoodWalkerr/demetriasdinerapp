@@ -1079,6 +1079,28 @@
   // Each order keeps its own box. Live updates (every 4 s) only change the parts that changed, and never
   // replace the message box, so the keyboard stays open while the customer types.
   const setHtml = (el, html) => { if (el._h !== html) { el.innerHTML = html; el._h = html; return true; } return false; };
+  // ---- "Notify me when it's ready": a phone notification for this order, even with the page closed
+  const notifyOn = new Set((() => { try { return JSON.parse(localStorage.getItem('dd-notify') || '[]'); } catch { return []; } })());
+  const saveNotify = () => { try { localStorage.setItem('dd-notify', JSON.stringify([...notifyOn].filter(id => mine.some(o => o.id === id)))); } catch {} };
+  const pushable = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  const iosTab = () => /iP(hone|ad|od)/.test(navigator.userAgent) && !(navigator.standalone || matchMedia('(display-mode: standalone)').matches);
+  const canNotify = (o, st, ps, qr, online) => ['new', 'making', 'delivering'].includes(st)
+    && !(qr && ps !== 'paid' && ps !== 'submitted') && !(online && ps === 'pending') && (pushable() || iosTab());
+  const urlKey = (s) => { const p = '='.repeat((4 - (s.length % 4)) % 4), raw = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(raw, c => c.charCodeAt(0)); };
+  async function turnOnNotify(id) {
+    const o = mine.find(x => x.id === id); if (!o) return;
+    if (iosTab()) return toast('On iPhone: tap Share ⬆ → Add to Home Screen, open the app from there, then tap 🔔 again.');
+    try {
+      if ((await Notification.requestPermission()) !== 'granted') return toast("Notifications are blocked. Allow them for this site in your browser settings.");
+      const { publicKey } = await api('/api/orders?push=1');
+      const reg = (await navigator.serviceWorker.getRegistration('/')) || await navigator.serviceWorker.register('/sw.js');
+      await navigator.serviceWorker.ready;
+      const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlKey(publicKey) });
+      await api(`/api/orders/${encodeURIComponent(o.id)}`, { method: 'POST', body: JSON.stringify({ token: o.token, action: 'notify', subscription: sub.toJSON() }) });
+      notifyOn.add(o.id); saveNotify(); renderMine();
+      toast("🔔 Done. We'll notify this phone when your order is ready.");
+    } catch (err) { toast(err.message || "Couldn't turn on notifications. Try again."); }
+  }
   function orderView(o) {
     const ps = o.paymentStatus || 'unpaid', qr = o.paymentMethod === 'qrph';
     const online = ['gcash', 'paymaya', 'card'].includes(o.paymentMethod);
@@ -1099,6 +1121,8 @@
       ${st === 'cancelled' ? '' : `<div class="track"><i class="${n >= 1 ? 'on' : ''}"></i><i class="${n >= 2 ? 'on' : ''}"></i><i class="${n >= 3 ? 'on' : ''}"></i></div>`}
       <small>${(o.items || []).map(i => `${i.qty} × ${esc(i.name)}${(i.addons || []).length ? ' (+' + i.addons.map(a => esc(a.name)).join(', ') + ')' : ''}`).join(', ')} · ${pesos(o.totalCents || 0)}${o.discountCents ? ` (${o.promoCode ? esc(o.promoCode) + ' ' : ''}−${pesos(o.discountCents)})` : ''}${o.deliveryFeeCents ? ` incl. ${pesos(o.deliveryFeeCents)} delivery` : ''}<br>${esc(payLine)} · ${esc(o.pickupLabel || '')} · ordered ${fmtTime(o.at)}</small>
       ${['new', 'making', 'delivering'].includes(st) && !(qr && ['awaiting_proof', 'rejected'].includes(ps)) && !(online && ps === 'pending') ? `<button class="btn ghost sm play-btn" type="button" data-play="${esc(o.id)}">🎮 Play while you wait</button>` : ''}
+      ${canNotify(o, st, ps, qr, online) ? (notifyOn.has(o.id) ? '<small class="notify-on">🔔 We\'ll notify this phone when it\'s ready</small>'
+        : `<button class="btn ghost sm notify-btn" type="button" data-notify="${esc(o.id)}">🔔 Notify me when it's ready</button>`) : ''}
       ${o.stampPhone ? `<small class="stamp-on">🎟️ On stamp card ${esc(o.stampPhone)}</small>` : ''}
       ${o.stampable && cat.loyalty?.enabled ? (claimOpen.has(o.id)
         ? `<div class="claim-row" data-claim="${esc(o.id)}"><input inputmode="tel" maxlength="16" enterkeyhint="done" placeholder="Your mobile number" value="${esc(stamp.phone || '')}" aria-label="Mobile number"><button class="btn sm" type="button" data-claim-go>Claim</button></div>`
@@ -1187,6 +1211,7 @@
   $('#mine').addEventListener('click', e => {
     if (e.target.closest('[data-claim-go]')) return claimStamp(e.target.closest('[data-claim]'));
     const pl = e.target.closest('[data-play]'); if (pl) return playGame(pl.dataset.play);
+    const nt = e.target.closest('[data-notify]'); if (nt) { nt.disabled = true; return turnOnNotify(nt.dataset.notify).finally(() => { nt.disabled = false; }); }
     const co = e.target.closest('[data-claim-open]');
     if (co) { claimOpen.add(co.dataset.claimOpen); renderMine(); $(`[data-claim="${CSS.escape(co.dataset.claimOpen)}"] input`)?.focus(); return; }
     const t = e.target.closest('[data-chat]');

@@ -186,8 +186,9 @@
     alSince = null; pollAlerts(); clearInterval(alPoll); alPoll = setInterval(() => { if (!document.hidden) pollAlerts(); }, 5000);
     if (can('sales')) { checkSRPending(true); clearInterval(srPoll); srPoll = setInterval(() => { if (!document.hidden) checkSRPending(); }, 60000); }
     $$('[data-perm-box]').forEach(el => { el.hidden = !can(el.dataset.permBox); });
+    $$('#sideNav .side-g').forEach(g => { g.hidden = !g.querySelector('a:not([hidden])'); }); // no empty headings
     $$('[data-perm-opt]').forEach(o => { o.hidden = o.disabled = !can(o.dataset.permOpt); });
-    updateShiftUi();
+    updateShiftUi(); pushRefresh();
   }
   function updateShiftUi() {
     const s = me?.shift;
@@ -252,7 +253,7 @@
   $$('[data-theme-set]').forEach(b => b.onclick = () => setTheme(b.dataset.themeSet));
 
   // ===================================================================== tabs
-  const TABS = ['board', 'pos', 'orders', 'shift', 'products', 'sales', 'finance', 'settings', 'users', 'activity', 'attendance', 'schedules', 'payroll', 'letters', 'reports'];
+  const TABS = ['board', 'pos', 'orders', 'shift', 'products', 'sales', 'finance', 'settings', 'users', 'activity', 'attendance', 'schedules', 'payroll', 'letters', 'reports', 'emails'];
   function route() {
     if (location.hash === '#low') { history.replaceState(null, '', location.pathname); openLow(); } // opened from a low stock notification
     let tab = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'board';
@@ -260,9 +261,18 @@
     if (link?.hidden) tab = $$('.tabs a').find(a => !a.hidden)?.dataset.tab || 'board'; // first tab this person may use
     TABS.forEach(t => { $('#view-' + t).hidden = t !== tab; });
     $$('.tabs a').forEach(a => a.dataset.tab === tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
-    ({ orders: loadHistory, shift: () => { loadShift(); loadCashSum(); }, reports: () => { loadSRS(); checkSRPending(); }, sales: () => { loadDashboard(); loadReport(); loadRep(); loadLocSales(); loadTimes(); }, finance: () => { loadFinance(); loadExr(); }, products: (...a) => { pushRefresh(); return renderProducts(...a); }, users: loadUsers, settings: () => { renderSettings(); loadCodes(); loadDeals(); }, pos: renderPosMenu, activity: loadActivity, letters: () => loadLetters(), attendance: loadAttendance, schedules: () => loadSchedules(), payroll: () => { loadPayroll(pyPeriod); loadPyHist(); } }[tab] || (() => {}))();
+    const cur = $(`.tabs a[data-tab="${tab}"]`); $('#sideCur').textContent = cur ? cur.childNodes[1]?.textContent.trim() || '' : ''; sideMenu(false);
+    ({ orders: loadHistory, shift: () => { loadShift(); loadCashSum(); loadClosing(); }, reports: () => { loadSRS(); checkSRPending(); }, sales: () => { loadDashboard(); loadReport(); loadRep(); loadLocSales(); loadTimes(); }, finance: () => { loadFinance(); loadExr(); }, products: (...a) => { pushRefresh(); return renderProducts(...a); }, users: loadUsers, settings: () => { renderSettings(); loadCodes(); loadDeals(); }, pos: renderPosMenu, activity: loadActivity, letters: () => loadLetters(), emails: () => loadEmails(true), attendance: loadAttendance, schedules: () => loadSchedules(), payroll: () => { loadPayroll(pyPeriod); loadPyHist(); } }[tab] || (() => {}))();
   }
   window.addEventListener('hashchange', route);
+  // ---- sidebar: always there on wide screens; on phones and tablets ☰ slides it in
+  function sideMenu(open) {
+    document.body.classList.toggle('side-open', open);
+    $('#sideScrim').hidden = !open; $('#sideBtn').setAttribute('aria-expanded', String(open));
+  }
+  $('#sideBtn').onclick = () => sideMenu(!document.body.classList.contains('side-open'));
+  $('#sideScrim').onclick = () => sideMenu(false);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('side-open')) sideMenu(false); });
 
   // ===================================================================== ALERTS from the admin: spoken and/or flashed green for 2 s
   let alPoll = null, alSince = null, flashQ = Promise.resolve();
@@ -363,6 +373,7 @@
     today: () => [bizToday(), bizToday()], yesterday: () => { const y = addD(bizToday(), -1); return [y, y]; },
     week: () => { const t = bizToday(), back = (new Date(t + 'T00:00:00Z').getUTCDay() + 6) % 7; return [addD(t, -back), t]; },
     month: () => { const t = bizToday(); return [t.slice(0, 8) + '01', t]; },
+    lastweek: () => { const t = bizToday(), back = (new Date(t + 'T00:00:00Z').getUTCDay() + 6) % 7, mon = addD(t, -back - 7); return [mon, addD(mon, 6)]; },
     lastmonth: () => { const e = addD(bizToday().slice(0, 8) + '01', -1); return [e.slice(0, 8) + '01', e]; },
   };
   /** A "Today / This week / … + From–To" picker. onChange runs when the user picks; start = the first choice (no reload). */
@@ -1788,18 +1799,34 @@
   const iosBrowser = () => /iP(hone|ad|od)/.test(navigator.userAgent) && !(navigator.standalone || matchMedia('(display-mode: standalone)').matches);
   const swReg = async () => (await navigator.serviceWorker.getRegistration('/')) || navigator.serviceWorker.register('/sw.js');
   const b64key = (s) => { const p = '='.repeat((4 - (s.length % 4)) % 4), raw = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(raw, c => c.charCodeAt(0)); };
+  let pushTypes = [];
   async function pushRefresh() {
-    if (!me || !can('inventory')) return;
+    if (!me) return;
     const st = $('#pushState'), show = (on) => { $('#pushOn').hidden = on; $('#pushTest').hidden = !on; $('#pushOff').hidden = !on; };
-    if (iosBrowser()) { st.textContent = 'On iPhone: add the staff app to your Home Screen first (📲 Install), open it from there, then turn this on.'; $('#pushOn').hidden = true; return; }
-    if (!pushOk()) { st.textContent = "This browser can't show notifications. Use Chrome on Android, or the installed staff app."; $('#pushOn').hidden = true; return; }
+    try { pushTypes = (await api('/api/staff/push')).types || []; } catch { pushTypes = []; }
+    $('#notifBtn').hidden = !pushTypes.length;
+    $$('[data-open-notif]').forEach(b => { b.hidden = !pushTypes.length; });
+    $('#notifTypes').innerHTML = pushTypes.map(t => `<label class="switchrow"><input type="checkbox" class="toggle" data-ntype="${esc(t.key)}"${t.on ? ' checked' : ''}><span><b>${esc(t.label)}</b><small class="hint">${esc(t.hint)}</small></span></label>`).join('')
+      || '<p class="hint">There are no phone alerts for your role.</p>';
+    if (iosBrowser()) { st.textContent = 'On iPhone: add the staff app to your Home Screen first (📲 Install), open it from there, then turn this on.'; show(false); $('#pushOn').hidden = true; return; }
+    if (!pushOk()) { st.textContent = "This browser can't show notifications. Use Chrome on Android, or the installed staff app."; show(false); $('#pushOn').hidden = true; return; }
     if (Notification.permission === 'denied') { st.textContent = "Notifications are blocked for this site. Allow them in the phone's settings for this app, then come back."; show(false); return; }
     try {
       const sub = await (await swReg()).pushManager.getSubscription();
       show(!!sub);
-      st.textContent = sub ? '✅ On for this device. You get a notification when something reaches its "alert below" level.' : 'Get a notification when a product or supply reaches its "alert below" level, even when the app is closed.';
+      st.textContent = sub ? '✅ On for this phone. Alerts arrive even when the app is closed.' : 'Turn this on to get the alerts below on this phone, even when the app is closed.';
     } catch { show(false); }
   }
+  const openNotif = () => { $('#userPop').hidden = true; pushRefresh(); if (!$('#notifDlg').open) $('#notifDlg').showModal(); };
+  $('#notifBtn').onclick = openNotif;
+  $$('[data-open-notif]').forEach(b => { b.onclick = openNotif; });
+  $('#notifClose').onclick = () => $('#notifDlg').close();
+  $('#notifTypes').addEventListener('change', async e => {
+    const c = e.target.closest('[data-ntype]'); if (!c) return;
+    const prefs = Object.fromEntries($$('#notifTypes [data-ntype]').map(x => [x.dataset.ntype, x.checked]));
+    try { await api('/api/staff/push', { method: 'PUT', body: { prefs } }); toast(c.checked ? 'Turned on' : 'Turned off'); }
+    catch (err) { c.checked = !c.checked; fail(err); }
+  });
   $('#pushOn').onclick = async () => {
     try {
       if ((await Notification.requestPermission()) !== 'granted') return pushRefresh();
@@ -1807,13 +1834,185 @@
       const reg = await swReg(); await navigator.serviceWorker.ready;
       const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64key(publicKey) });
       await api('/api/staff/push', { method: 'POST', body: { subscription: sub.toJSON() } });
-      toast('Low stock alerts are on for this device'); pushRefresh();
+      toast('Notifications are on for this phone'); pushRefresh();
     } catch (err) { fail(err); }
   };
   $('#pushTest').onclick = async () => { try { await api('/api/staff/push', { method: 'POST', body: { test: true } }); toast('Test sent. It should show up in a few seconds.'); } catch (err) { fail(err); } };
   $('#pushOff').onclick = async () => {
-    try { const sub = await (await swReg()).pushManager.getSubscription(); if (sub) { await api('/api/staff/push', { method: 'DELETE', body: { endpoint: sub.endpoint } }); await sub.unsubscribe(); } toast('Low stock alerts are off for this device'); pushRefresh(); } catch (err) { fail(err); }
+    try { const sub = await (await swReg()).pushManager.getSubscription(); if (sub) { await api('/api/staff/push', { method: 'DELETE', body: { endpoint: sub.endpoint } }); await sub.unsubscribe(); } toast('Notifications are off for this phone'); pushRefresh(); } catch (err) { fail(err); }
   };
+  // ===================================================================== EMAILS to newsletter subscribers (block builder)
+  let em = null, emCur = null, emDirty = false, emPrevT = null, emDrag = null;
+  const EM_LABEL = { title: '🔠 Title', text: '📝 Text', image: '🖼️ Image', product: '🥤 Product', promo: '🏷️ Promo code', button: '🔘 Button', divider: '➖ Divider' };
+  const emNewBlock = (type) => ({ title: { type, text: '' }, text: { type, text: '' }, image: { type, src: '', alt: '', link: '' },
+    product: { type, id: em?.products[0]?.id || '' }, promo: { type, code: em?.codes[0]?.code || '', note: '' }, button: { type, text: 'Order now', url: '/#menu' }, divider: { type } }[type]);
+  async function loadEmails(keep) {
+    try { em = await api('/api/staff/emails'); } catch (err) { return fail(err); }
+    const s = $('#emSetup');
+    s.hidden = em.ready && !em.testSender;
+    s.innerHTML = !em.ready ? "⚠️ <b>Email isn't set up yet.</b> Add <code>RESEND_API_KEY</code> in Vercel (the same key as the nightly summary). You can still build and save emails."
+      : `⚠️ <b>You can only send tests to yourself for now.</b> The sender is Resend's test address (${esc(em.from)}), which only reaches your own Resend inbox. To email customers: verify your domain in Resend, then set <code>NEWS_FROM</code> in Vercel, e.g. <code>Demetria's Diner &lt;hello@yourdomain.com&gt;</code>.`;
+    $('#emWelcomeState').textContent = em.welcome.on ? `On · sent to ${em.welcome.sentCount}` : 'Off';
+    $('#emWelcome').classList.toggle('on', em.welcome.on);
+    $('#emList').innerHTML = em.emails.map(e => `<button type="button" class="em-item${emCur?.id === e.id ? ' cur' : ''}" data-em="${esc(e.id)}"><b>${esc(e.subject || '(no subject)')}</b>
+      <small>${e.status === 'sent' ? `✅ Sent to ${e.sentCount} · ${esc(aDate(new Date(e.sentAt).toISOString().slice(0, 10)))}` : e.status === 'sending' ? '⏳ Sending…' : '📝 Draft'}</small></button>`).join('') || '<p class="hint">No emails yet.</p>';
+    $('#emWelcome').classList.toggle('cur', emCur?.id === 'welcome');
+    if (!keep) { emCur = null; $('#emEdit').hidden = true; $('#emEmpty').hidden = false; }
+  }
+  function emOpen(c) {
+    emCur = { id: c.id || null, subject: c.subject || '', blocks: (c.blocks || []).map(b => ({ ...b })), status: c.status || 'draft', sentCount: c.sentCount || 0 };
+    emDirty = false;
+    $('#emEdit').hidden = false; $('#emEmpty').hidden = true;
+    $('#emSubject').value = emCur.subject;
+    const welcome = emCur.id === 'welcome', locked = emCur.status === 'sent' || emCur.status === 'sending';
+    $('#emWelcomeRow').hidden = !welcome; $('#emWelcomeOn').checked = !!em.welcome.on;
+    $('#emStatus').textContent = welcome ? '' : locked ? `Sent to ${emCur.sentCount}` : emCur.id ? 'Draft' : 'New';
+    $('#emSend').hidden = welcome || locked || !em.canSend; $('#emSend').textContent = `Send to ${em.subscribers} subscriber${em.subscribers === 1 ? '' : 's'}`;
+    $('#emCopy').hidden = !locked; $('#emDel').hidden = welcome || !emCur.id || locked; $('#emSave').hidden = locked;
+    $('#emSubject').disabled = locked; $('#emPalette').hidden = locked; $('.em-help').hidden = locked;
+    $$('.em-item').forEach(x => x.classList.toggle('cur', (x.dataset.em || (x.id === 'emWelcome' ? 'welcome' : '')) === emCur.id));
+    emRender(); emPreview(true);
+  }
+  function emField(b, i) {
+    const ro = emCur.status !== 'draft' && emCur.id !== 'welcome' ? ' disabled' : '';
+    if (b.type === 'title') return `<input data-f="text" maxlength="120" placeholder="Big headline" value="${esc(b.text)}"${ro}>`;
+    if (b.type === 'text') return `<textarea data-f="text" rows="3" maxlength="2000" placeholder="Write your message…"${ro}>${esc(b.text)}</textarea>`;
+    if (b.type === 'image') return `<div class="em-img">${b.src ? `<img src="${esc(b.src)}" alt="">` : '<span class="hint">No photo yet</span>'}
+        <label class="btn ghost sm em-up">${b.src ? 'Change photo' : 'Upload photo'}<input type="file" accept="image/*" data-up="${i}" hidden${ro}></label></div>
+        <input data-f="alt" maxlength="120" placeholder="Describe the photo (for people who can't see images)" value="${esc(b.alt)}"${ro}>
+        <input data-f="link" maxlength="500" placeholder="Link when tapped (optional), e.g. /#menu" value="${esc(b.link)}"${ro}>`;
+    if (b.type === 'product') return `<select data-f="id"${ro}>${em.products.map(p => `<option value="${esc(p.id)}"${p.id === b.id ? ' selected' : ''}>${esc(p.name)} · ${money(p.price)}${p.img ? '' : ' (no photo)'}</option>`).join('')}</select>`;
+    if (b.type === 'promo') return em.codes.length ? `<select data-f="code"${ro}>${em.codes.map(c => `<option value="${esc(c.code)}"${c.code === b.code ? ' selected' : ''}>${esc(c.code)} · ${esc(c.label)}</option>`).join('')}</select>
+        <input data-f="note" maxlength="160" placeholder="Line above the code (optional), e.g. 10% off your next drink" value="${esc(b.note)}"${ro}>` : '<p class="hint">Make a promo code first in Settings → Promo codes.</p>';
+    if (b.type === 'button') return `<div class="em-row2"><input data-f="text" maxlength="40" placeholder="Button text" value="${esc(b.text)}"${ro}><input data-f="url" maxlength="500" placeholder="Link, e.g. /#menu or https://…" value="${esc(b.url)}"${ro}></div>`;
+    return '<p class="hint">A thin line between sections.</p>';
+  }
+  function emRender() {
+    const ro = emCur.status !== 'draft' && emCur.id !== 'welcome';
+    $('#emBlocks').innerHTML = emCur.blocks.map((b, i) => `<li class="em-block" data-i="${i}">
+        <div class="em-bh">${ro ? '' : '<span class="em-handle" draggable="true" title="Drag to move" aria-hidden="true">⠿</span>'}<b>${EM_LABEL[b.type]}</b>
+          ${ro ? '' : `<span class="em-bt"><button type="button" data-mv="-1" aria-label="Move up"${i ? '' : ' disabled'}>↑</button><button type="button" data-mv="1" aria-label="Move down"${i < emCur.blocks.length - 1 ? '' : ' disabled'}>↓</button><button type="button" data-rm aria-label="Remove block">✕</button></span>`}</div>
+        <div class="em-bf">${emField(b, i)}</div></li>`).join('')
+      || '<li class="em-drop-hint">Drag blocks here, or tap one above to add it.</li>';
+  }
+  async function emPreview(now) {
+    clearTimeout(emPrevT);
+    emPrevT = setTimeout(async () => {
+      try { const { html } = await api('/api/staff/emails', { method: 'POST', body: { action: 'preview', subject: emCur.subject, blocks: emCur.blocks } }); $('#emPreview').srcdoc = html; }
+      catch (err) { $('#emPreview').srcdoc = `<p style="font:14px sans-serif;color:#b00;padding:12px">${esc(err.message)}</p>`; }
+    }, now ? 0 : 500);
+  }
+  const emChanged = () => { emDirty = true; emPreview(); };
+  function emInsert(type, at) { emCur.blocks.splice(at ?? emCur.blocks.length, 0, emNewBlock(type)); emRender(); emChanged(); }
+  $('#emNew').onclick = () => { if (emDirty && !confirm('Leave this email without saving?')) return; emOpen({ subject: '', blocks: [{ type: 'title', text: '' }, { type: 'text', text: '' }, { type: 'button', text: 'Order now', url: '/#menu' }] }); };
+  $('#emWelcome').onclick = () => { if (emDirty && !confirm('Leave this email without saving?')) return; emOpen({ ...em.welcome, id: 'welcome' }); };
+  $('#emList').addEventListener('click', async e => {
+    const it = e.target.closest('[data-em]'); if (!it) return;
+    if (emDirty && !confirm('Leave this email without saving?')) return;
+    try { emOpen(await api(`/api/staff/emails?id=${encodeURIComponent(it.dataset.em)}`)); } catch (err) { fail(err); }
+  });
+  $('#emSubject').addEventListener('input', () => { emCur.subject = $('#emSubject').value; emChanged(); });
+  $('#emPalette').addEventListener('click', e => { const b = e.target.closest('[data-add]'); if (b) emInsert(b.dataset.add); });
+  $('#emBlocks').addEventListener('input', e => {
+    const f = e.target.closest('[data-f]'), li = e.target.closest('[data-i]'); if (!f || !li) return;
+    emCur.blocks[+li.dataset.i][f.dataset.f] = f.value; emChanged();
+  });
+  $('#emBlocks').addEventListener('change', e => { if (e.target.matches('select[data-f]')) { const li = e.target.closest('[data-i]'); emCur.blocks[+li.dataset.i][e.target.dataset.f] = e.target.value; emChanged(); } });
+  $('#emBlocks').addEventListener('click', e => {
+    const li = e.target.closest('[data-i]'); if (!li) return; const i = +li.dataset.i;
+    const mv = e.target.closest('[data-mv]');
+    if (mv) { const j = i + +mv.dataset.mv; if (j < 0 || j >= emCur.blocks.length) return; [emCur.blocks[i], emCur.blocks[j]] = [emCur.blocks[j], emCur.blocks[i]]; emRender(); emChanged(); return; }
+    if (e.target.closest('[data-rm]')) { emCur.blocks.splice(i, 1); emRender(); emChanged(); }
+  });
+  // photo upload: shrunk in the browser to 1200 px wide JPEG (small, works in every inbox)
+  $('#emBlocks').addEventListener('change', async e => {
+    const inp = e.target.closest('[data-up]'); if (!inp || !inp.files[0]) return;
+    try {
+      const bmp = await createImageBitmap(inp.files[0]), scale = Math.min(1, 1200 / bmp.width), c = document.createElement('canvas');
+      c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height);
+      let data = c.toDataURL('image/jpeg', 0.82);
+      for (let q = 0.7; data.length > 850000 && q > 0.3; q -= 0.15) data = c.toDataURL('image/jpeg', q);
+      const { src } = await api('/api/staff/emails', { method: 'POST', body: { action: 'photo', photo: data } });
+      emCur.blocks[+inp.dataset.up].src = src; emRender(); emChanged();
+    } catch (err) { toast(err.message || "Couldn't use that photo. Try a JPG or PNG."); }
+  });
+  // drag and drop: palette → email, and moving blocks by their ⠿ handle
+  $('#emPalette').addEventListener('dragstart', e => { const b = e.target.closest('[data-add]'); if (!b) return; emDrag = { add: b.dataset.add }; e.dataTransfer.effectAllowed = 'copy'; e.dataTransfer.setData('text/plain', b.dataset.add); });
+  $('#emBlocks').addEventListener('dragstart', e => {
+    const h = e.target.closest?.('.em-handle'), li = h?.closest('[data-i]'); if (!li) return;
+    emDrag = { from: +li.dataset.i }; li.classList.add('dragging');
+    e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', 'move'); try { e.dataTransfer.setDragImage(li, 20, 20); } catch {}
+  });
+  const emDropAt = (y) => { const items = $$('#emBlocks > [data-i]'); const k = items.findIndex(li => { const r = li.getBoundingClientRect(); return y < r.top + r.height / 2; }); return k < 0 ? items.length : k; };
+  $('#emBlocks').addEventListener('dragover', e => {
+    if (!emDrag) return; e.preventDefault();
+    const at = emDropAt(e.clientY); $$('#emBlocks > [data-i]').forEach((li, k) => { li.classList.toggle('drop-before', k === at); li.classList.toggle('drop-after', at === emCur.blocks.length && k === emCur.blocks.length - 1); });
+  });
+  const emDragEnd = () => { emDrag = null; $$('#emBlocks > li').forEach(li => { li.classList.remove('drop-before', 'drop-after', 'dragging'); }); };
+  $('#emBlocks').addEventListener('drop', e => {
+    if (!emDrag) return; e.preventDefault();
+    const at = emDropAt(e.clientY), d = emDrag; emDragEnd();
+    if (d.add) return emInsert(d.add, at);
+    const [b] = emCur.blocks.splice(d.from, 1); emCur.blocks.splice(at > d.from ? at - 1 : at, 0, b); emRender(); emChanged();
+  });
+  document.addEventListener('dragend', emDragEnd);
+  async function emSave(quiet) {
+    const r = await api('/api/staff/emails', { method: 'POST', body: { action: 'save', id: emCur.id, subject: emCur.subject, blocks: emCur.blocks } });
+    emCur.id = r.id; emDirty = false; if (!quiet) toast('Saved');
+    await loadEmails(true); if (emCur.id === 'welcome') em.welcome = { ...em.welcome, subject: r.subject, blocks: r.blocks };
+    $('#emDel').hidden = emCur.id === 'welcome'; $('#emStatus').textContent = emCur.id === 'welcome' ? '' : 'Draft';
+    return r;
+  }
+  $('#emSave').onclick = async () => { try { await emSave(); } catch (err) { fail(err); } };
+  $('#emTest').onclick = async () => {
+    const to = $('#emTestTo').value.trim(); if (!to) return $('#emTestTo').focus();
+    try { if (emDirty || !emCur.id) await emSave(true); await api('/api/staff/emails', { method: 'POST', body: { action: 'test', id: emCur.id, to } }); toast(`Test sent to ${to}. Check your inbox (and Spam).`); try { localStorage.setItem('dd-em-test', to); } catch {} }
+    catch (err) { fail(err); }
+  };
+  $('#emSend').onclick = async () => {
+    try {
+      if (emDirty || !emCur.id) await emSave(true);
+      if (!confirm(`Send "${emCur.subject}" to ${em.subscribers} subscriber${em.subscribers === 1 ? '' : 's'} now?\n\nThis can't be undone. Send yourself a test first if you haven't.`)) return;
+      $('#emSend').disabled = true; $('#emSend').textContent = 'Sending…';
+      const r = await api('/api/staff/emails', { method: 'POST', body: { action: 'send', id: emCur.id } });
+      toast(r.failed ? `Sent to ${r.sent}. ${r.failed} didn't go out: ${r.error}` : `✅ Sent to ${r.sent} subscriber${r.sent === 1 ? '' : 's'}`);
+      await loadEmails(true); emOpen(await api(`/api/staff/emails?id=${encodeURIComponent(emCur.id)}`));
+    } catch (err) { fail(err); } finally { $('#emSend').disabled = false; }
+  };
+  $('#emCopy').onclick = () => emOpen({ subject: emCur.subject, blocks: emCur.blocks });
+  $('#emDel').onclick = async () => {
+    if (!confirm('Delete this draft?')) return;
+    try { await api('/api/staff/emails', { method: 'DELETE', body: { id: emCur.id } }); emDirty = false; await loadEmails(); toast('Deleted'); } catch (err) { fail(err); }
+  };
+  $('#emWelcomeOn').onchange = async () => {
+    const on = $('#emWelcomeOn').checked;
+    try { if (on && (emDirty || !em.welcome.updatedAt)) await emSave(true); await api('/api/staff/emails', { method: 'POST', body: { action: 'welcome', on } }); toast(on ? 'New subscribers will get the welcome email' : 'Welcome email is off'); await loadEmails(true); em.welcome.on = on; $('#emWelcomeState').textContent = on ? `On · sent to ${em.welcome.sentCount}` : 'Off'; }
+    catch (err) { $('#emWelcomeOn').checked = !on; fail(err); }
+  };
+  try { const t = localStorage.getItem('dd-em-test'); if (t) $('#emTestTo').value = t; } catch {}
+  // ---- end-of-day closing checklist (Shift tab) and weekly backup (Settings)
+  const CL_ICON = { ok: '✅', warn: '⚠️', todo: '❌' };
+  async function loadClosing() {
+    if (!can('sales')) return;
+    const d = $('#closeDate');
+    if (!d.value) d.value = bizToday();
+    d.max = bizToday();
+    try {
+      const c = await api(`/api/staff/closing?date=${encodeURIComponent(d.value)}`);
+      const head = c.ready
+        ? `<p class="cl-sum ok">✅ All done${c.warn ? ` <small>· ${c.warn} thing${c.warn === 1 ? '' : 's'} to look at</small>` : ''}. Good to close.</p>`
+        : `<p class="cl-sum todo">❌ ${c.todo} thing${c.todo === 1 ? '' : 's'} left before closing${c.warn ? ` <small>· ${c.warn} to look at</small>` : ''}</p>`;
+      $('#closeView').innerHTML = head + `<ul class="cl-list">${c.items.map(x => `<li class="cl-${esc(x.status)}">
+        <span class="cl-ic" aria-hidden="true">${CL_ICON[x.status] || '•'}</span>
+        <div><b>${esc(x.title)}</b>${x.details?.length ? `<ul class="cl-det">${x.details.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}</div>
+        ${x.tab && x.status !== 'ok' ? `<a class="linkbtn" href="#${esc(x.tab)}">Go</a>` : ''}</li>`).join('')}</ul>`;
+    } catch (err) { $('#closeView').innerHTML = `<p class="note err">${esc(err.message)}</p>`; }
+  }
+  $('#closeDate').addEventListener('change', loadClosing);
+  let bkRange = null;
+  function bkLink() { if (bkRange) $('#bkGo').href = `/api/staff/backup?${bkRange.qs()}`; }
+  bkRange = rangeBox($('#bkRange'), bkLink, 'lastweek'); bkLink();
   // ---- the list a low stock notification opens (scrollable); "Check it now" goes to Products
   let lowItems = [];
   async function openLow(tries = 0) {
@@ -1840,7 +2039,7 @@
       if (prods && $('#plow') && !$('#plow').checked) { $('#plow').checked = true; $('#plow').dispatchEvent(new Event('input', { bubbles: true })); }
     }, 50);
   };
-  if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data?.type === 'low-stock') openLow(); });
+  if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data?.type === 'low-stock') openLow(); else if (e.data?.type === 'open' && typeof e.data.url === 'string' && e.data.url.startsWith('/staff')) location.href = e.data.url; });
   // ---- best times & sellers (Dashboard)
   const tmR = rangeBox($('#tmRange'), () => loadTimes(), 'month');
   let tmSeq = 0;

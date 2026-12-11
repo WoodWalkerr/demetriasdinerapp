@@ -5,6 +5,9 @@
 import { route, body, HttpError } from '../lib/http.js';
 import { ensureSchema, getSettings } from '../lib/db.js';
 import { subscribe, unsubscribe } from '../lib/newsletter.js';
+import { sendWelcome } from '../lib/mailer.js';
+import { baseUrl } from '../lib/paymongo.js';
+import { sql } from '../lib/db.js';
 import { limit } from '../lib/ratelimit.js';
 
 const page = (title, html) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${title}</title>
@@ -15,6 +18,13 @@ button,a.b{display:inline-block;margin-top:14px;padding:12px 22px;border-radius:
 
 export default route(['GET', 'POST'], async (req, res) => {
   await ensureSchema();
+  if (req.method === 'GET' && req.query.img) { // photos used in emails (never change once uploaded)
+    const [img] = await sql`SELECT mime, data FROM email_images WHERE id = ${String(req.query.img).slice(0, 40)}`;
+    if (!img) return res.status(404).json({ error: 'No photo.' });
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    res.setHeader('Content-Type', img.mime);
+    return res.status(200).send(Buffer.from(img.data, 'base64'));
+  }
   if (req.method === 'GET') {
     const t = String(req.query.unsub || '').replace(/[^A-Za-z0-9_-]/g, '');
     if (!t) throw new HttpError(404, 'Not found');
@@ -23,6 +33,7 @@ export default route(['GET', 'POST'], async (req, res) => {
 <form method="post" action="/api/news"><input type="hidden" name="unsub" value="${t}"><button type="submit">Unsubscribe</button></form><p><a href="/">Back to the menu</a></p>`));
   }
   const b = typeof req.body === 'string' ? Object.fromEntries(new URLSearchParams(req.body)) : body(req);
+  if (!b.unsub && b['List-Unsubscribe'] === 'One-Click' && req.query.unsub) b.unsub = String(req.query.unsub); // the inbox's own Unsubscribe button
   if (b.unsub) {
     const email = await unsubscribe(b.unsub);
     if ((req.headers['content-type'] || '').includes('json')) return res.status(200).json({ ok: !!email });
@@ -34,5 +45,7 @@ export default route(['GET', 'POST'], async (req, res) => {
   if (!cfg.enabled) throw new HttpError(409, 'Sign-ups are closed right now.');
   await limit(req, 'newsletter', 5, 60 * 60);
   const r = await subscribe(cfg, { email: b.email, name: b.name, phone: b.phone, source: b.source });
+  if (r.email) await sendWelcome(r.email, baseUrl(req)); // never stops the sign-up; at most once per address
+  delete r.email;
   res.status(200).json({ ok: true, ...r });
 });

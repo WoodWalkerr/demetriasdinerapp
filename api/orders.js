@@ -9,7 +9,7 @@ import { checkCode, codeDiscount, codeLabel, publicCode, bogoReward, bogoNeed } 
 import { activeDeals, applyDeals, dealsDiscountLabel } from '../lib/deals.js';
 import { applyLoyalty, cardOf, normPhone, attachStamp, stampable, maskPhone } from '../lib/loyalty.js';
 import { limit } from '../lib/ratelimit.js';
-import { checkLowStock } from '../lib/push.js';
+import { checkLowStock, notifyStaff, publicKey, saveOrderSub } from '../lib/push.js';
 import { createCheckout, paymongoConfigured, baseUrl, syncPayment } from '../lib/paymongo.js';
 
 // Public order endpoints (vercel.json rewrites /api/orders/:id → /api/orders?id=:id)
@@ -44,6 +44,7 @@ export default route(['GET', 'POST'], async (req, res) => {
       return res.status(200).json({ orders: rows.map((r) => ({ code: r.code, at: new Date(r.created_at).getTime(), totalCents: r.total_cents,
         lines: (r.items || []).filter((l) => l && l.id).slice(0, 30).map((l) => ({ id: l.id, qty: Math.min(20, Math.max(1, Number(l.qty) || 1)), opts: optsOf(l.opts), addons: (l.addons || []).map((x) => x.id).filter(Boolean) })) })) });
     }
+    if (req.method === 'GET' && req.query.push) return res.status(200).json({ publicKey: await publicKey() });
     if (req.method === 'GET' && req.query.promo) await limit(req, 'promo', 20, 10 * 60);
     if (req.method === 'GET' && req.query.promo) return res.status(200).json(publicCode(await checkCode(req.query.promo, { channel: 'online' })));
     if (req.method !== 'POST') throw new HttpError(405, 'Method not allowed');
@@ -70,6 +71,11 @@ export default route(['GET', 'POST'], async (req, res) => {
     const action = b.action || (b.reference ? 'reference' : '');
     if (action === 'reference') o = await sendReference(o, b.reference, b.wallet);
     else if (action === 'message') await sendMessage(o, b.body);
+    else if (action === 'notify') {
+      if (['done', 'cancelled'].includes(o.status)) throw new HttpError(409, 'This order is already finished.');
+      if (!(await saveOrderSub(o.id, b.subscription))) throw new HttpError(400, "This browser didn't give a usable notification address.");
+      return res.status(200).json({ ok: true });
+    }
     else if (action === 'stamp') {
       // "Claim today's stamp": the customer forgot to type their number when ordering.
       const r = await attachStamp((await getSettings()).loyalty, o, b.phone);
@@ -221,6 +227,8 @@ async function createOrder(req, res) {
     }
   }
 
+  await notifyStaff('orders', { title: `🛎️ New online order #${order.code}`, url: '/staff#board',
+    body: `₱${(total / 100).toLocaleString('en-PH')} · ${isDelivery ? 'Delivery' : 'Pickup'} ${pickupLabel || ''}${payStatus === 'pending' || payStatus === 'awaiting_proof' ? ' · waiting for payment' : ''}`.replace(/\s+/g, ' ').trim() });
   res.status(201).json({
     id: order.id, token: order.token, code: order.code, status: 'new',
     paymentMethod: method, paymentStatus: payStatus, checkoutUrl,
