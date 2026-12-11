@@ -98,15 +98,7 @@
     <div class="sp-bar"><i></i></div>
   </div>
 </div>
-<script>
-/* Safety net: the loading screen always goes away (after 7 s at most, or right away if the page script fails),
-   so customers can still see the menu even if something goes wrong. */
-(function () {
-  function bye() { var el = document.getElementById('splash'); if (!el || el.className.indexOf('out') > -1) return; el.className += ' out'; setTimeout(function () { el.remove && el.remove(); }, 800); }
-  setTimeout(bye, 7000);
-  window.addEventListener('error', function () { setTimeout(bye, 300); });
-})();
-</script>
+<script src="/js/splash.js"></script>
 <header>
   <div class="wrap nav">
     <a class="logo" href="#top" aria-label="Demetria's Diner home">

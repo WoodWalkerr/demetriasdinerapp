@@ -5,6 +5,7 @@
 import { route, body, HttpError } from '../lib/http.js';
 import { ensureSchema, getSettings } from '../lib/db.js';
 import { subscribe, unsubscribe } from '../lib/newsletter.js';
+import { limit } from '../lib/ratelimit.js';
 
 const page = (title, html) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${title}</title>
 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#FFF9E8;color:#111;font:16px/1.5 system-ui,sans-serif;padding:20px;box-sizing:border-box}
@@ -31,6 +32,7 @@ export default route(['GET', 'POST'], async (req, res) => {
   if (b.website) return res.status(200).json({ ok: true, code: null }); // bots fill the hidden field
   const cfg = (await getSettings()).newsletter;
   if (!cfg.enabled) throw new HttpError(409, 'Sign-ups are closed right now.');
+  await limit(req, 'newsletter', 5, 60 * 60);
   const r = await subscribe(cfg, { email: b.email, name: b.name, phone: b.phone, source: b.source });
   res.status(200).json({ ok: true, ...r });
 });

@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@500;600;700;800&family=Instrument+Sans:wght@400;500;600&family=DM+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="/css/site.css">
-<script>try{var t=localStorage.getItem("dd-theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t;}catch(e){}</script>
+<script src="/js/theme.js"></script>
 </head>
 <body class="portal-page">
 <div class="inst-bar" role="region" aria-label="Install the app" hidden>
@@ -51,7 +51,7 @@
     <h1 class="pt-h" id="pwTitle">Choose your password</h1>
     <p class="hint" id="pwHint">You signed in with a temporary password. Choose your own to continue. Only you will know it.</p>
     <div class="field"><label for="pwCur">Current (temporary) password</label><input id="pwCur" type="password" autocomplete="current-password" maxlength="100" required></div>
-    <div class="field"><label for="pwNew">New password <span class="opt-t">(at least 6 characters)</span></label><input id="pwNew" type="password" autocomplete="new-password" maxlength="100" required></div>
+    <div class="field"><label for="pwNew">New password <span class="opt-t">(at least 8 characters)</span></label><input id="pwNew" type="password" autocomplete="new-password" maxlength="100" required></div>
     <div class="field"><label for="pwNew2">New password again</label><input id="pwNew2" type="password" autocomplete="new-password" maxlength="100" required></div>
     <button class="btn" type="submit" id="pwGo">Save my password</button>
     <button class="linkbtn" type="button" id="pwCancel" hidden>Cancel</button>

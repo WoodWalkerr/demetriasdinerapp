@@ -85,7 +85,7 @@
     note.textContent = ''; note.classList.remove('err');
     const fail = (m) => { note.textContent = m; note.classList.add('err'); return false; };
     if (!cur) return fail('Enter your current password.');
-    if ((a || '').length < 6) return fail('Your new password needs at least 6 characters.');
+    if ((a || '').length < 8) return fail('Your new password needs at least 8 characters.');
     if (a !== b) return fail("The two new passwords don't match.");
     if (a === cur) return fail('Choose a new password that is different from the current one.');
     btn.disabled = true;

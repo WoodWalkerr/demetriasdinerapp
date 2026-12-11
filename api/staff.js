@@ -65,7 +65,14 @@ const ROUTES = {
 };
 const wrapped = Object.fromEntries(Object.entries(ROUTES).map(([k, [methods, fn]]) => [k, route(methods, async (req, res) => { await ensureSchema(); return fn(req, res); })]));
 
+const crossSite = (req) => {
+  if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return false;
+  const o = req.headers.origin || '';
+  if (!o) return req.headers['sec-fetch-site'] === 'cross-site';
+  try { return new URL(o).host !== req.headers.host; } catch { return true; }
+};
 export default async function handler(req, res) {
+  if (crossSite(req)) { res.setHeader('Cache-Control', 'no-store'); return res.status(403).json({ error: 'Blocked: this request did not come from the staff app.' }); }
   const action = String(req.query.action || '');
   const h = wrapped[action];
   if (!h) return route(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], () => { throw new HttpError(404, 'Unknown staff action.'); })(req, res);

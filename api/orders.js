@@ -8,6 +8,7 @@ import { openState, TZ } from '../lib/time.js';
 import { checkCode, codeDiscount, codeLabel, publicCode, bogoReward, bogoNeed } from '../lib/promocodes.js';
 import { activeDeals, applyDeals, dealsDiscountLabel } from '../lib/deals.js';
 import { applyLoyalty, cardOf, normPhone, attachStamp, stampable, maskPhone } from '../lib/loyalty.js';
+import { limit } from '../lib/ratelimit.js';
 import { createCheckout, paymongoConfigured, baseUrl, syncPayment } from '../lib/paymongo.js';
 
 // Public order endpoints (vercel.json rewrites /api/orders/:id → /api/orders?id=:id)
@@ -22,6 +23,7 @@ export default route(['GET', 'POST'], async (req, res) => {
   if (!id) {
     // GET /api/orders?stamps=09171234567 → how many stamps that card has (no name or order details)
     if (req.method === 'GET' && req.query.stamps) {
+      await limit(req, 'stamps', 20, 10 * 60);
       const cfg = (await getSettings()).loyalty;
       if (!cfg.enabled) throw new HttpError(404, 'The stamp card is not available right now.');
       const phone = normPhone(req.query.stamps);
@@ -29,8 +31,10 @@ export default route(['GET', 'POST'], async (req, res) => {
       const c = await cardOf(phone, cfg);
       return res.status(200).json({ stamps: c.stamps, pending: c.pending, needed: c.needed, ready: c.ready, today: c.today, perDay: c.perDay, todayLeft: c.todayLeft });
     }
+    if (req.method === 'GET' && req.query.promo) await limit(req, 'promo', 20, 10 * 60);
     if (req.method === 'GET' && req.query.promo) return res.status(200).json(publicCode(await checkCode(req.query.promo, { channel: 'online' })));
     if (req.method !== 'POST') throw new HttpError(405, 'Method not allowed');
+    await limit(req, 'order', 10, 10 * 60);
     return createOrder(req, res);
   }
   const b = req.method === 'POST' ? body(req) : {};
@@ -47,6 +51,7 @@ export default route(['GET', 'POST'], async (req, res) => {
   if (!o) throw new HttpError(404, 'Order not found.');
 
   if (req.method === 'POST') {
+    await limit(req, 'order-action', 40, 10 * 60);
     const action = b.action || (b.reference ? 'reference' : '');
     if (action === 'reference') o = await sendReference(o, b.reference, b.wallet);
     else if (action === 'message') await sendMessage(o, b.body);

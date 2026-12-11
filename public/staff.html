@@ -20,7 +20,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@500;600;700;800&family=Instrument+Sans:wght@400;500;600&family=DM+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="/css/site.css">
-<script>try{var t=localStorage.getItem("dd-theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t;}catch(e){}</script>
+<script src="/js/theme.js"></script>
 </head>
 <body class="staff-page">
 <div class="inst-bar" role="region" aria-label="Install the app" hidden>
@@ -980,7 +980,7 @@
       <div class="field"><label for="udUser">Username</label><input id="udUser" maxlength="30" autocapitalize="none" spellcheck="false" required></div>
     </div>
     <div class="row2">
-      <div class="field"><label for="udPass" id="udPassL">Password</label><input id="udPass" type="text" maxlength="100" autocomplete="new-password" placeholder="at least 6 characters"></div>
+      <div class="field"><label for="udPass" id="udPassL">Password</label><input id="udPass" type="text" maxlength="100" autocomplete="new-password" placeholder="at least 8 characters"></div>
       <div class="field"><label for="udRole">Role</label><select id="udRole"><option value="employee">Employee (time in / out only)</option><option value="cashier">Cashier</option><option value="manager">Manager</option><option value="admin">Admin (everything)</option></select></div>
     </div>
     <fieldset class="perm-list" id="udPerms"><legend>Can do</legend></fieldset>
@@ -997,7 +997,7 @@
   <form class="dlg" id="pwForm" novalidate>
     <div class="qr-head"><h3 id="pwTitle">Change my password</h3><button class="x" type="button" id="pwClose" aria-label="Close">×</button></div>
     <div class="field"><label for="pwOld">Current password</label><input id="pwOld" type="password" autocomplete="current-password"></div>
-    <div class="field"><label for="pwNew">New password</label><input id="pwNew" type="password" autocomplete="new-password" placeholder="at least 6 characters"></div>
+    <div class="field"><label for="pwNew">New password</label><input id="pwNew" type="password" autocomplete="new-password" placeholder="at least 8 characters"></div>
     <button class="btn" type="submit" style="justify-content:center">Change password</button>
     <p class="note" id="pwNote" role="status"></p>
   </form>

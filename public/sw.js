@@ -1,8 +1,8 @@
 // Demetria's Diner: makes the website installable ("Add to Home Screen") and opens it with no signal.
 // Always asks the network first, so menus, prices and orders are never stale. Never touches /api/
 // (orders, payments, staff) or anything that isn't a plain GET. Only the customer pages are cached.
-const CACHE = 'dd-v2';
-const SHELL = ['/', '/css/site.css', '/js/site.js', '/icons/icon-192.png', '/manifest.webmanifest'];
+const CACHE = 'dd-v3';
+const SHELL = ['/', '/css/site.css', '/js/splash.js', '/js/site.js', '/icons/icon-192.png', '/manifest.webmanifest'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).catch(() => {}).then(() => self.skipWaiting()));

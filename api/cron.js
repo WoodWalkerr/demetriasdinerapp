@@ -12,6 +12,6 @@ export default async function handler(req, res) {
     res.status(200).json(await nightly());
   } catch (e) {
     console.error('nightly summary failed', e);
-    res.status(e.status || 500).json({ error: e.message });
+    res.status(500).json({ error: 'The nightly summary failed. See the Vercel logs.' });
   }
 }
