@@ -913,7 +913,7 @@
     try {
       await api('/api/news', { method: 'POST', body: JSON.stringify({ email, name: ($('#o-name').value || '').trim().split(' ')[0], phone: stamp.phone || '', source: 'promo', website: $('#ppHp').value }) });
       ls.set('dd-news', 'yes'); document.querySelectorAll('.news-open').forEach(b => { b.hidden = true; });
-      drawPopup(); renderPromoChip(); toast('🎉 Unlocked! You can use the code now.');
+      drawPopup(); renderPromoChip(); toast('Here you go! The code is ready to use.');
     } catch (err) { note.textContent = err.message; note.classList.add('err'); }
     $('#ppUnlock').disabled = false;
   });
@@ -963,7 +963,7 @@
     const applied = list.find(x => x.type === 'code' && x.c.code === promo?.code);
     const x = applied || list[0];
     const text = x.type === 'deal' ? `🎉 <b>${esc(x.d.title)}</b>: ${esc(dealWhat(x.d))}`
-      : applied ? `✅ <b>${esc(x.c.code)}</b> applied: ${esc(x.c.label)}` : codeLocked() ? `🎟️ <b>${esc(x.c.label)}</b> promo · tap to unlock 🔒` : `🎟️ Use code <b>${esc(x.c.code)}</b> for ${esc(x.c.label)}`;
+      : applied ? `✅ <b>${esc(x.c.code)}</b> applied: ${esc(x.c.label)}` : codeLocked() ? `🎟️ <b>${esc(x.c.label)}</b> promo · tap to get the code` : `🎟️ Use code <b>${esc(x.c.code)}</b> for ${esc(x.c.label)}`;
     box.insertAdjacentHTML('afterbegin', `<button type="button" class="sb code" data-open-pp="${esc(x.key)}">${text}${list.length > 1 ? ` · +${list.length - 1} more` : ''}</button>`);
     box.hidden = false;
   }
@@ -1243,21 +1243,21 @@
   function liveScene(o, st) {
     const look = drinkLook(o), deliv = o.orderType === 'delivery';
     const first = (o.items || [])[0]?.name || 'your order';
-    if (st === 'new') return { cap: o.scheduledFor ? `We've got your order for ${whenWord(o.scheduledFor)} 📝` : 'Order received! The cat is reading it 📝', svg:
+    if (st === 'new') return { cap: o.scheduledFor ? `Got it! We'll have it ready ${whenWord(o.scheduledFor)}.` : 'Got your order. Our cat is reading it now.', svg:
       `<rect class="lv-counter" x="0" y="122" width="320" height="38"/><g transform="translate(118 70)"><g class="lv-bob">${CAT}</g></g>
        <g class="lv-slip"><rect x="148" y="52" width="58" height="70" rx="4" class="lv-paper"/><path d="M156 66 h40 M156 78 h34 M156 90 h40 M156 102 h24" class="lv-lines"/><text x="177" y="116" class="lv-code">#${esc(o.code)}</text></g>
        <path class="lv-paw" d="M138 112 q10 -14 16 -4"/><text x="70" y="34" class="lv-bubble">!</text>` };
-    if (st === 'making') return { cap: look ? `Making your ${esc(look.name)} 🍹` : `Cooking ${esc(first)} 🍳`, svg: look
+    if (st === 'making') return { cap: look ? `Making your ${esc(look.name)} now` : `Cooking your ${esc(first)} now`, svg: look
       ? `<rect class="lv-counter" x="0" y="152" width="320" height="8"/><g transform="translate(90 86)"><g class="lv-shake"><rect x="-14" y="-78" width="28" height="44" rx="6" class="lv-shaker"/><rect x="-10" y="-88" width="20" height="12" rx="4" class="lv-shaker lv-lidtop"/></g>${CAT}</g>
          <g class="lv-pitcher"><path d="M226 6 L262 6 L258 34 L232 34 Z" class="lv-jug"/><path class="lv-stream" d="M258 30 Q262 46 260 64" stroke="${look.layers[look.layers.length - 1]}"/></g>${cupSvg(look, 'pour')}`
       : `<rect class="lv-counter" x="0" y="152" width="320" height="8"/><g transform="translate(90 86)">${CAT}</g><g class="lv-pan"><ellipse cx="250" cy="118" rx="52" ry="14" class="lv-panb"/><rect x="296" y="112" width="26" height="8" rx="4" class="lv-panb"/><circle cx="236" cy="112" r="8" class="lv-egg"/><circle cx="236" cy="112" r="3.5" class="lv-yolk"/></g><path class="lv-steam" d="M232 90 q8 -10 0 -20 q-8 -10 0 -20 M256 92 q8 -10 0 -20 q-8 -10 0 -20 M278 90 q8 -10 0 -20"/>` };
-    if (st === 'ready') return { cap: deliv ? 'Ready! The rider is picking it up 🎉' : 'Ready! Come grab it at the counter 🎉', party: true, svg:
+    if (st === 'ready') return { cap: deliv ? 'All done! Our rider is picking it up.' : 'It\'s ready! Come grab it at the counter.', party: true, svg:
       `<g class="lv-confetti">${Array.from({ length: 16 }, (_, i) => `<rect x="${12 + i * 19}" y="-10" width="6" height="10" rx="1" class="c${i % 4}" style="animation-delay:${(i % 5) * 0.35}s"/>`).join('')}</g>
        <g transform="translate(90 86)"><g class="lv-wave"><ellipse cx="44" cy="10" rx="10" ry="7" class="lv-cat"/></g>${CAT}</g>
        <g class="lv-pop">${look ? cupSvg(look, 'full') + '<path class="lv-lid" d="M210 58 Q260 38 310 58 L306 66 L214 66 Z"/><path class="lv-straw" d="M268 50 L284 6"/>'
          : '<rect x="214" y="70" width="88" height="80" rx="8" class="lv-bag"/><path d="M234 70 q24 -30 48 0" class="lv-handle"/><text x="258" y="122" class="lv-bagtxt">D.</text>'}</g>
        <text x="200" y="30" class="lv-spark">✦</text><text x="300" y="100" class="lv-spark s2">✦</text>` };
-    if (st === 'delivering') return { cap: 'On the way to you! 🛵', svg:
+    if (st === 'delivering') return { cap: 'On its way to you. Hang tight!', svg:
       `<g class="lv-scroll"><g class="lv-trees">${[0, 1, 2, 3, 4, 5].map((k) => `<g transform="translate(${k * 110} 0)"><rect x="18" y="92" width="6" height="22" class="lv-trunk"/><circle cx="21" cy="84" r="16" class="lv-tree"/></g>`).join('')}</g></g>
        <rect x="0" y="114" width="320" height="46" class="lv-road"/><g class="lv-scroll fast"><path class="lv-dash" d="${Array.from({ length: 12 }, (_, k) => `M${k * 60} 138 h30`).join(' ')}"/></g>
        <g class="lv-house"><path d="M262 76 L296 50 L330 76 Z" class="lv-roof"/><rect x="268" y="76" width="56" height="40" class="lv-wall"/><rect x="288" y="92" width="14" height="24" class="lv-door"/></g>

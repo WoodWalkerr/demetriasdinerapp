@@ -474,7 +474,7 @@ dialog::backdrop{background:rgb(0 0 0 / .45)}
 .pos-qr-amt{display:block;font:400 34px/1 var(--display);color:var(--matcha);margin:6px 0 12px}
 @media (max-width:520px){.qr-setup{grid-template-columns:1fr}}
 /* ---------- POS ---------- */
-.pos{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(320px,1fr);gap:20px;align-items:start}
+#view-pos .pos{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(320px,1fr);gap:20px;align-items:start} /* only the POS screen, not .pcard.pos / .st-row.pos */
 .pos .filters{margin:14px 0}
 .pos-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
 .pos-item{display:grid;gap:6px;text-align:left;padding:14px;border-radius:16px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;min-height:96px;align-content:space-between;transition:transform .15s, border-color .15s}
@@ -517,7 +517,7 @@ dialog::backdrop{background:rgb(0 0 0 / .45)}
 .export-row{display:flex;gap:8px;align-items:end;flex-wrap:wrap}
 .export-row .field input{padding:10px}
 .staff-lower{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
-@media (max-width:900px){.pos{grid-template-columns:1fr}.pos-ticket{position:static;max-height:none}}
+@media (max-width:900px){#view-pos .pos{grid-template-columns:1fr}.pos-ticket{position:static;max-height:none}}
 
 
 /* ---------- Demetria's brand touches ---------- */
@@ -2170,3 +2170,24 @@ header .xmas-lights .b3{background:#1E88E5;box-shadow:0 0 10px 2px rgba(30,136,2
 .b-tags span{font:600 12px/1 var(--label);padding:6px 9px;border-radius:99px;background:var(--surface);border:1px solid var(--line)}
 @media (prefers-reduced-motion: reduce){.build *{animation:none!important}}
 @media (max-width:600px){.b-turn{width:min(140px,40vw)}}
+
+/* ---- Small-screen fit: nothing should push the page sideways */
+.seg-tabs{max-width:100%;overflow-x:auto;scrollbar-width:none}
+.seg-tabs::-webkit-scrollbar{display:none}
+.seg-tabs button{white-space:nowrap;flex:none}
+.st-row>span:first-child{min-width:0}
+.st-row>span:last-child{min-width:0;text-align:right}
+.cat-count{white-space:nowrap;min-width:max-content}
+.top-actions{min-width:0}
+#userName{display:inline-block;max-width:16ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
+@media (max-width:760px){.row4{grid-template-columns:1fr 1fr}.row4>*:last-child{grid-column:1/-1}.row4 .btn{width:100%}}
+@media (max-width:420px){
+  .top-actions{gap:6px;flex-wrap:wrap;justify-content:flex-end;row-gap:6px}
+  .top-actions .msg-btn{width:38px;height:38px;font-size:16px}
+  .top-actions .shift-pill{padding-inline:8px}
+  #userBtn{padding-inline:10px}
+  #userName{max-width:9ch}
+  .st-row{flex-wrap:wrap}
+  .st-row>span:last-child{white-space:normal}
+  .row4{grid-template-columns:1fr}
+}
