@@ -49,6 +49,15 @@
     catch (err) { n.textContent = err.message; n.classList.add('err'); }
     $('#lGo').disabled = false;
   });
+  if (window.DDPasskey?.supported()) {
+    $('#lPk').hidden = false;
+    $('#lPk').onclick = async () => {
+      const n = $('#lNote'); n.textContent = ''; n.classList.remove('err'); $('#lPk').disabled = true;
+      try { await DDPasskey.signIn(); const w = await api('/api/staff/login'); if (w.signedIn) { me = w.user; afterSignIn(); } }
+      catch (err) { n.textContent = err.message; n.classList.add('err'); }
+      $('#lPk').disabled = false;
+    };
+  }
   function afterSignIn() {
     $('#ptUserBar').hidden = false; $('#ptStaffLink').hidden = !(me.perms || []).length;
     if (me.mustChangePassword) return showPw(true);

@@ -176,7 +176,7 @@
     $('#app').hidden = true; $('#loginView').hidden = false; setTimeout(() => $('#uname').focus(), 50);
   }
   function setMe(d) {
-    me = d; perms = new Set(d.user.perms); $('#tfState').textContent = d.user.twoFactor ? '· on' : '· off';
+    me = d; perms = new Set(d.user.perms); api('/api/staff/passkey').then((r) => { $('#pkState').textContent = r.items.length ? `· ${r.items.length}` : ''; }).catch(() => {}); $('#tfState').textContent = d.user.twoFactor ? '· on' : '· off';
     applyTheme(d.user.theme || 'auto');
     $('#userName').textContent = d.user.name;
     $('#userRole').textContent = `${d.roles[d.user.role]?.label || d.user.role} · @${d.user.username}`;
@@ -228,6 +228,43 @@
   $('#logoutBtn').onclick = async () => { await fetch('/api/staff/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {}); showLogin(); };
   $('#pwBtn').onclick = () => { $('#userPop').hidden = true; $('#pwForm').reset(); $('#pwNote').textContent = ''; $('#pwDlg').showModal(); };
   $('#pwClose').onclick = () => $('#pwDlg').close();
+  // ---- fingerprint / Face ID sign-in
+  const pkOk = !!window.DDPasskey?.supported();
+  if (pkOk) {
+    $('#pkLogin').hidden = false;
+    $('#pkLogin').onclick = async () => {
+      const note = $('#loginNote'); note.textContent = ''; note.classList.remove('err'); $('#pkLogin').disabled = true;
+      try { await DDPasskey.signIn(); const d = await api('/api/staff/login'); if (d.signedIn) { seen = null; seenMsgs = null; await showApp(d); } }
+      catch (err) { note.textContent = err.message; note.classList.add('err'); }
+      $('#pkLogin').disabled = false;
+    };
+  }
+  const pkErr = (err) => { $('#pkNote').textContent = err.message; $('#pkNote').classList.add('err'); };
+  async function pkLoad() {
+    const { items } = await api('/api/staff/passkey');
+    $('#pkState').textContent = items.length ? `· ${items.length}` : '';
+    $('#pkList').innerHTML = items.length ? items.map((k) => `<li><span><b>👆 ${esc(k.name)}</b><small class="muted">Added ${new Date(k.created).toLocaleDateString()}${k.lastUsed ? ' · last used ' + new Date(k.lastUsed).toLocaleDateString() : ''}</small></span><button class="linkbtn bad-t" type="button" data-pk-del="${esc(k.id)}">Remove</button></li>`).join('')
+      : '<li class="muted">No devices yet.</li>';
+  }
+  $('#pkBtn').onclick = async () => {
+    $('#userPop').hidden = true; $('#pkNote').textContent = ''; $('#pkNote').classList.remove('err'); $('#pkPw').value = '';
+    $('#pkName').value = window.DDPasskey ? DDPasskey.guessName() : ''; $('#pkAddBox').hidden = !pkOk; $('#pkNoSupport').hidden = pkOk;
+    try { await pkLoad(); $('#pkDlg').showModal(); } catch (err) { fail(err); }
+  };
+  $('#pkClose').onclick = () => $('#pkDlg').close();
+  $('#pkAdd').onclick = async () => {
+    $('#pkNote').textContent = ''; $('#pkNote').classList.remove('err');
+    if (!$('#pkPw').value) return pkErr(new Error('Type your password first.'));
+    $('#pkAdd').disabled = true;
+    try { const r = await DDPasskey.add($('#pkPw').value, $('#pkName').value); $('#pkPw').value = ''; await pkLoad(); $('#pkNote').textContent = `✅ ${r.name} added. Next time tap "Sign in with fingerprint / Face ID".`; }
+    catch (err) { pkErr(err); }
+    $('#pkAdd').disabled = false;
+  };
+  $('#pkList').addEventListener('click', async (e) => {
+    const id = e.target.closest('[data-pk-del]')?.dataset.pkDel; if (!id) return;
+    if (!confirm('Remove this device? It will need your password again to sign in.')) return;
+    try { await api('/api/staff/passkey', { method: 'POST', body: { action: 'remove', id } }); await pkLoad(); toast('Device removed'); } catch (err) { pkErr(err); }
+  });
   // ---- two-step login (your own account)
   let tfCodesList = [];
   const tfShow = (part) => { ['tfOff', 'tfScan', 'tfCodes', 'tfOn'].forEach(id => { $('#' + id).hidden = id !== part; }); $('#tfNote').textContent = ''; $('#tfNote').classList.remove('err'); };
@@ -3314,7 +3351,7 @@
   async function loadUsers() { try { usersData = await api('/api/staff/users'); renderUsers(); } catch (e) { fail(e); } }
   function renderUsers() {
     $('#userRows').innerHTML = usersData.users.map(u => `<tr><td><b>${esc(u.name)}</b>${u.id === me.user.id ? ' <small class="hint">(you)</small>' : ''}${u.mustChangePassword ? ' <small class="att-chip warn" title="Still using the temporary password you gave them">temporary password</small>' : ''}</td><td class="mono">${esc(u.username)}</td>
-      <td>${esc(usersData.roles[u.role]?.label || u.role)}</td><td class="perm-chips">${u.perms.map(p => `<span>${esc(p.replace('_', ' '))}</span>`).join('')}${u.shiftReport ? '<span class="loc-chip">🧾 shift report</span>' : ''}${u.email ? '<span class="loc-chip">✉️ email</span>' : ''}${u.twoFactor ? '<span class="loc-chip">🔐 2-step</span>' : ''}${(usersData.restrictedLocations || []).filter(l => u.role === 'admin' || (u.locs || []).includes(l.key)).map(l => `<span class="loc-chip">📍 ${esc(l.name)}</span>`).join('')}</td>
+      <td>${esc(usersData.roles[u.role]?.label || u.role)}</td><td class="perm-chips">${u.perms.map(p => `<span>${esc(p.replace('_', ' '))}</span>`).join('')}${u.shiftReport ? '<span class="loc-chip">🧾 shift report</span>' : ''}${u.email ? '<span class="loc-chip">✉️ email</span>' : ''}${u.twoFactor ? '<span class="loc-chip">🔐 2-step</span>' : ''}${u.passkeys ? '<span class="loc-chip">👆 fingerprint</span>' : ''}${(usersData.restrictedLocations || []).filter(l => u.role === 'admin' || (u.locs || []).includes(l.key)).map(l => `<span class="loc-chip">📍 ${esc(l.name)}</span>`).join('')}</td>
       <td>${u.active ? '<span class="pill paid">Active</span>' : '<span class="pill cancelled">Off</span>'}</td><td class="when">${u.lastLogin ? fmtDT(u.lastLogin) : 'never'}</td>
       <td><button class="linkbtn" type="button" data-edit-user="${esc(u.id)}">Edit</button></td></tr>`).join('');
   }
@@ -3333,7 +3370,8 @@
     const RL = usersData.restrictedLocations || [];
     $('#udLocs').hidden = !(me.user.role === 'admin' && RL.length);
     $('#udSr').hidden = me.user.role !== 'admin'; // only an admin hands out shift sales reports
-    $('#ud2fa').hidden = !(u?.twoFactor && me.user.role === 'admin');
+    $('#ud2fa').hidden = !((u?.twoFactor || u?.passkeys) && me.user.role === 'admin');
+    $('#ud2faTxt').innerHTML = [u?.twoFactor ? '🔐 Two-step login is <b>on</b>' : '', u?.passkeys ? `👆 <b>${u.passkeys}</b> fingerprint device${u.passkeys === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ');
     $('#udEmailBox').hidden = me.user.role !== 'admin'; $('#udEmail').value = u?.email || ''; // payslips go there, so only an admin sets it
     $('#udSrOn').checked = !!(u && (u.role === 'admin' || u.shiftReport)); $('#udSrOn').disabled = u?.role === 'admin';
     $('#udLocList').innerHTML = RL.map(l => `<label><input type="checkbox" value="${esc(l.key)}" ${u && (u.role === 'admin' || (u.locs || []).includes(l.key)) ? 'checked' : ''} ${u?.role === 'admin' ? 'disabled' : ''}> ${esc(l.name)}${u?.role === 'admin' ? ' <small class="hint">(admins always)</small>' : ''}</label>`).join('');
@@ -3345,8 +3383,8 @@
   $('#userRows').addEventListener('click', e => { const b = e.target.closest('[data-edit-user]'); if (b) openUser(usersData.users.find(u => u.id === b.dataset.editUser)); });
   $('#udClose').onclick = () => $('#userDlg').close();
   $('#ud2faOff').onclick = async () => {
-    if (!editUser || !confirm(`Turn off two-step login for ${editUser.name}?\nUse this when they lost their phone. They can turn it on again from their name menu.`)) return;
-    try { const u = await api('/api/staff/users', { method: 'PUT', body: { id: editUser.id, reset2fa: true } }); editUser.twoFactor = false; $('#ud2fa').hidden = true; toast(`Two-step login is off for ${u.name}`); loadUsers(); }
+    if (!editUser || !confirm(`Reset sign-in security for ${editUser.name}?\nThis turns off their code app and removes their fingerprint devices. Use it when they lost their phone. They can set them up again from their name menu.`)) return;
+    try { const u = await api('/api/staff/users', { method: 'PUT', body: { id: editUser.id, reset2fa: true } }); editUser.twoFactor = false; editUser.passkeys = 0; $('#ud2fa').hidden = true; toast(`Sign-in security reset for ${u.name}`); loadUsers(); }
     catch (err) { fail(err); }
   };
   $('#userForm').addEventListener('submit', async e => {

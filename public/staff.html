@@ -39,6 +39,7 @@
     <div class="field" id="code2Box" hidden><label for="code2">6-digit code</label><input id="code2" inputmode="numeric" autocomplete="one-time-code" maxlength="9" placeholder="123456" spellcheck="false" autocapitalize="none">
       <small class="hint">Open your authenticator app (Google Authenticator, Microsoft Authenticator…) and type the code for Demetria's Diner. Lost your phone? Type one of your backup codes.</small></div>
     <button class="btn" type="submit" id="loginBtn">Sign in</button>
+    <button class="btn ghost pk-btn" type="button" id="pkLogin" hidden>👆 Sign in with fingerprint / Face ID</button>
     <p class="note" id="loginNote" role="status"></p>
     <p class="hint">First time? Sign in as <b>admin</b> with the <b>STAFF_PASSWORD</b> from your settings. Then add your staff in <b>Users</b>.</p>
   </form>
@@ -69,6 +70,7 @@
             <a class="menu-link" href="/portal">🕒 My time in / out (DTR)</a>
             <button type="button" id="notifBtn">🔔 Phone notifications</button>
             <button type="button" id="pwBtn">Change my password</button>
+            <button type="button" id="pkBtn">👆 Fingerprint / Face ID <small id="pkState" class="muted"></small></button>
             <button type="button" id="tfBtn">🔐 Two-step login <small id="tfState" class="muted"></small></button>
             <button type="button" id="logoutBtn">Sign out</button>
           </div>
@@ -1101,7 +1103,7 @@
       <div class="field"><label for="udPass" id="udPassL">Password</label><input id="udPass" type="text" maxlength="100" autocomplete="new-password" placeholder="at least 8 characters"></div>
       <div class="field"><label for="udRole">Role</label><select id="udRole"><option value="employee">Employee (time in / out only)</option><option value="cashier">Cashier</option><option value="manager">Manager</option><option value="admin">Admin (everything)</option></select></div>
     </div>
-    <div class="ud-2fa" id="ud2fa" hidden><span>🔐 Two-step login is <b>on</b> for this person.</span><button class="linkbtn bad-t" type="button" id="ud2faOff">Turn off (lost phone)</button></div>
+    <div class="ud-2fa" id="ud2fa" hidden><span id="ud2faTxt">🔐 Two-step login is <b>on</b> for this person.</span><button class="linkbtn bad-t" type="button" id="ud2faOff">Reset (lost phone)</button></div>
     <div class="field" id="udEmailBox" hidden><label for="udEmail">Email <span class="muted">(optional · for payslips and team emails)</span></label><input id="udEmail" type="email" maxlength="120" autocapitalize="none" spellcheck="false" placeholder="name@gmail.com"></div>
     <fieldset class="perm-list" id="udPerms"><legend>Can do</legend></fieldset>
       <fieldset class="ud-locs" id="udSr" hidden><legend>🧾 Shift sales report</legend><label class="ud-sr"><input type="checkbox" id="udSrOn"> Can fill in shift sales reports in their portal</label><p class="hint">Only people you tick here see the Report tab. Admins always can.</p></fieldset>
@@ -1121,6 +1123,22 @@
     <button class="btn" type="submit" style="justify-content:center">Change password</button>
     <p class="note" id="pwNote" role="status"></p>
   </form>
+</dialog>
+
+<dialog id="pkDlg" class="tf-dlg" aria-labelledby="pkTitle">
+  <div class="dlg">
+    <div class="qr-head"><h3 id="pkTitle">👆 Fingerprint / Face ID</h3><button class="x" type="button" id="pkClose" aria-label="Close">×</button></div>
+    <p>Sign in with your fingerprint or face instead of typing your password and code. Add each phone, tablet or computer <b>you</b> use.</p>
+    <p class="pk-warn">⚠️ Only add a device that is <b>yours</b>. Anyone who can unlock this device (their fingerprint, face or the device passcode) can sign in as you. A partner or coworker should have <b>their own account</b>.</p>
+    <ul class="pk-list" id="pkList"></ul>
+    <div id="pkAddBox">
+      <div class="field"><label for="pkName">Name this device</label><input id="pkName" maxlength="40" placeholder="e.g. My iPhone"></div>
+      <div class="field"><label for="pkPw">Your password</label><input id="pkPw" type="password" autocomplete="current-password"></div>
+      <button class="btn" type="button" id="pkAdd">👆 Add this device</button>
+    </div>
+    <p class="hint" id="pkNoSupport" hidden>This browser can't use fingerprint sign-in. Try Safari on iPhone/iPad or Chrome on Android.</p>
+    <p class="note" id="pkNote" role="status"></p>
+  </div>
 </dialog>
 
 <dialog id="tfDlg" class="tf-dlg" aria-labelledby="tfTitle">
@@ -1254,6 +1272,7 @@
   </form>
 </dialog>
 <div class="flash-alert" id="flashAlert" role="alert" aria-live="assertive" hidden><b id="flashText"></b><small id="flashFrom"></small></div>
+<script src="/js/passkey.js" defer></script>
 <script src="/js/staff.js" defer></script>
 </body>
 </html>

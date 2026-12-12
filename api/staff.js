@@ -29,12 +29,14 @@ import { push } from '../lib/staff/push.js';
 import { closing } from '../lib/staff/closing.js';
 import { backup } from '../lib/staff/backup.js';
 import { twofa } from '../lib/staff/twofa.js';
+import { passkey } from '../lib/staff/passkeys.js';
 import { checkLowStock } from '../lib/push.js';
 
 const ROUTES = {
   login:    [['GET', 'POST'], login],
   logout:   [['POST'], logout],
   me:       [['PUT'], me],
+  passkey:  [['GET', 'POST'], passkey],                // sign in with fingerprint / Face ID
   twofa:    [['GET', 'POST'], twofa],                  // two-step login for your own account
   users:    [['GET', 'POST', 'PUT', 'DELETE'], users],
   orders:   [['GET', 'PATCH'], orders],
