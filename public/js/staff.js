@@ -220,6 +220,7 @@
       const d = await api('/api/staff/login', { method: 'POST', body: { username: $('#uname').value, password: $('#pw').value, code: $('#code2').value.trim() } });
       if (d.need2fa) { $('#code2Box').hidden = false; $('#code2').focus(); note.textContent = 'Now type the 6-digit code from your authenticator app.'; btn.disabled = false; return; }
       $('#pw').value = ''; $('#code2').value = ''; $('#code2Box').hidden = true; seen = null; seenMsgs = null; await showApp(d);
+      if (!d.user?.mustChangePassword) setTimeout(() => window.DDPasskey?.offer(), 900);
     } catch (err) { note.textContent = err.message; note.classList.add('err'); }
     btn.disabled = false;
   });
@@ -230,15 +231,9 @@
   $('#pwClose').onclick = () => $('#pwDlg').close();
   // ---- fingerprint / Face ID sign-in
   const pkOk = !!window.DDPasskey?.supported();
-  if (pkOk) {
-    $('#pkLogin').hidden = false;
-    $('#pkLogin').onclick = async () => {
-      const note = $('#loginNote'); note.textContent = ''; note.classList.remove('err'); $('#pkLogin').disabled = true;
-      try { await DDPasskey.signIn(); const d = await api('/api/staff/login'); if (d.signedIn) { seen = null; seenMsgs = null; await showApp(d); } }
-      catch (err) { note.textContent = err.message; note.classList.add('err'); }
-      $('#pkLogin').disabled = false;
-    };
-  }
+  if (pkOk) DDPasskey.setupLogin($('#pkLogin'), $('#loginForm'),
+    async () => { const note = $('#loginNote'); note.textContent = ''; const d = await api('/api/staff/login'); if (d.signedIn) { seen = null; seenMsgs = null; await showApp(d); } },
+    (err) => { const note = $('#loginNote'); note.textContent = err.message; note.classList.add('err'); });
   const pkErr = (err) => { $('#pkNote').textContent = err.message; $('#pkNote').classList.add('err'); };
   async function pkLoad() {
     const { items } = await api('/api/staff/passkey');
@@ -256,7 +251,7 @@
     $('#pkNote').textContent = ''; $('#pkNote').classList.remove('err');
     if (!$('#pkPw').value) return pkErr(new Error('Type your password first.'));
     $('#pkAdd').disabled = true;
-    try { const r = await DDPasskey.add($('#pkPw').value, $('#pkName').value); $('#pkPw').value = ''; await pkLoad(); $('#pkNote').textContent = `✅ ${r.name} added. Next time tap "Sign in with fingerprint / Face ID".`; }
+    try { const r = await DDPasskey.add($('#pkPw').value, $('#pkName').value); DDPasskey.remember(); $('#pkPw').value = ''; await pkLoad(); $('#pkNote').textContent = `✅ ${r.name} added. Next time tap "Sign in with fingerprint / Face ID".`; }
     catch (err) { pkErr(err); }
     $('#pkAdd').disabled = false;
   };
