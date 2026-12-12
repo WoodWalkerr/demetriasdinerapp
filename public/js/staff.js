@@ -2779,7 +2779,7 @@
     if (document.activeElement !== $('#storeLat') && document.activeElement !== $('#storeLng')) { $('#storeLat').value = storePin ? storePin.lat.toFixed(6) : ''; $('#storeLng').value = storePin ? storePin.lng.toFixed(6) : ''; }
     const ready = !!storePin;
     $('#delToggle').disabled = !ready && !$('#delToggle').checked;
-    renderHours(); renderPromos(); renderSummaryBox(); renderLoyaltyBox(); renderUpsellBox(); renderNewsBox();
+    renderHours(); renderPromos(); renderSummaryBox(); renderLoyaltyBox(); renderUpsellBox(); renderNewsBox(); renderSeasons();
     initSetMap();
   }
   function drawTiers() {
@@ -3189,6 +3189,34 @@
       try { await api('/api/staff/deals', { method: 'DELETE', body: { id: d.id } }); toast('Deal deleted'); loadDeals(); loadCatalog(); } catch (err) { fail(err); }
     }
   });
+
+  // ===================================================================== SEASONAL THEMES
+  function renderSeasons() {
+    const S = settings.seasons, L = settings.seasonList || {};
+    if (!S || document.activeElement?.closest?.('.season-box')) return;
+    $('#ssMode').innerHTML = `<option value="auto">Automatic, by date</option><option value="off">Off (normal look all year)</option>`
+      + Object.entries(L).map(([k, t]) => `<option value="${k}">${t.icon} ${esc(t.name)} now (ignore dates)</option>`).join('');
+    $('#ssMode').value = S.mode; $('#ssFx').checked = S.effects !== false;
+    const now = settings.season;
+    $('#ssNow').textContent = now ? `Now showing: ${now.icon} ${L[now.key]?.name || ''}` : 'Now showing: normal look';
+    $('#ssList').innerHTML = Object.entries(L).map(([k, t]) => { const x = S.themes[k] || {}; return `<div class="season-row${x.on ? '' : ' off'}" data-ss="${k}">
+      <div class="season-top"><label class="switchrow"><input type="checkbox" class="toggle" data-ss-on ${x.on ? 'checked' : ''}> <b>${t.icon} ${esc(t.name)}</b></label>
+        <span class="season-dates"><input data-ss-from value="${esc(x.from || '')}" maxlength="5" inputmode="numeric" aria-label="${esc(t.name)} from (month-day)"> to <input data-ss-to value="${esc(x.to || '')}" maxlength="5" inputmode="numeric" aria-label="${esc(t.name)} to (month-day)"></span>
+        <span class="hint">${fmtMD(x.from)} – ${fmtMD(x.to)}</span></div>
+      <div class="row3"><div class="field"><label>Banner title</label><input data-ss-title maxlength="80" value="${esc(x.title || '')}"></div>
+        <div class="field" style="grid-column:span 2"><label>Banner text</label><input data-ss-text maxlength="160" value="${esc(x.text || '')}"></div></div>
+    </div>`; }).join('');
+    $('#ssPreview').href = '/?season=' + (S.mode !== 'auto' && S.mode !== 'off' ? S.mode : (now?.key || 'christmas'));
+  }
+  const fmtMD = (v) => { const m = /^(\d\d)-(\d\d)$/.exec(v || ''); return m ? new Date(2024, m[1] - 1, m[2]).toLocaleDateString('en-PH', { month: 'short', day: 'numeric' }) : '?'; };
+  $('#ssList').addEventListener('change', (e) => { const r = e.target.closest('.season-row'); if (r && e.target.matches('[data-ss-on]')) r.classList.toggle('off', !e.target.checked); });
+  $('#ssList').addEventListener('click', (e) => { const r = e.target.closest('.season-row'); if (r) $('#ssPreview').href = '/?season=' + r.dataset.ss; });
+  $('#ssSave').onclick = async () => {
+    const themes = {};
+    document.querySelectorAll('#ssList .season-row').forEach((r) => { themes[r.dataset.ss] = { on: r.querySelector('[data-ss-on]').checked, from: r.querySelector('[data-ss-from]').value.trim(), to: r.querySelector('[data-ss-to]').value.trim(), title: r.querySelector('[data-ss-title]').value, text: r.querySelector('[data-ss-text]').value }; });
+    document.activeElement?.blur?.();
+    if (await saveSettings({ seasons: { mode: $('#ssMode').value, effects: $('#ssFx').checked, themes } }, 'Seasonal themes saved')) { renderSeasons(); window.DDSeason?.refresh(); }
+  };
 
   // ===================================================================== NEWSLETTER SETTINGS
   function renderNewsBox() {

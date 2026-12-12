@@ -1517,6 +1517,7 @@
     lastSig = promoSig();
     render(); applyHero(); applyPay(); applyDelivery(); renderHours(); applyWhen(); renderCart(); maybeAutoPopup(); hideSplash(); seoData(); applyNews();
     if (cat.loyalty?.enabled && stamp.phone && !stamp.card && !stampLooked) { stampLooked = true; checkStamp(true); }
+    if (!new URLSearchParams(location.search).get('season')) window.DDSeason?.apply(d.season); // Christmas / Valentine's / summer look (Staff → Settings)
   }
   async function loadMenu() {
     try { apply(await api('/api/menu')); checkBuild(cat.build); }

@@ -575,6 +575,16 @@
         </div>
         <div class="row-btns"><button class="btn ghost" type="button" id="ladjSave">Save adjustment</button><span class="hint" id="ladjInfo"></span></div>
       </div>
+      <div class="box season-box" style="margin-top:16px">
+        <div class="view-head" style="margin:0"><h3>🎨 Seasonal themes</h3><span class="season-now" id="ssNow"></span></div>
+        <p class="hint">The website, staff app and portal change their look on the dates below: a banner at the top of the website, matching colours, and gentle snow, hearts or sparkles. Dates repeat every year.</p>
+        <div class="row3">
+          <div class="field"><label for="ssMode">Show</label><select id="ssMode"></select></div>
+          <label class="switchrow" for="ssFx" style="grid-column:span 2;align-self:end"><input type="checkbox" class="toggle" id="ssFx"> Falling snow / hearts / sparkles on the website</label>
+        </div>
+        <div class="season-list" id="ssList"></div>
+        <div class="row-btns"><button class="btn" type="button" id="ssSave">Save themes</button><a class="btn ghost" id="ssPreview" href="/" target="_blank" rel="noopener">👀 Preview on the website</a></div>
+      </div>
       <div class="box news-box" style="margin-top:16px">
         <div class="view-head" style="margin:0"><h3>💌 Newsletter</h3><label class="switchrow" for="nwOn"><input type="checkbox" class="toggle" id="nwOn"> Sign-up pop-up on</label></div>
         <p class="hint">Customers leave their email in a pop-up on the website (once per visit; again 14 days after "No thanks"), in the footer, and in "My stamps". Only people who signed up themselves are on the list. Export it each week and send your email with Brevo or Mailchimp.</p>
@@ -1273,6 +1283,7 @@
 </dialog>
 <div class="flash-alert" id="flashAlert" role="alert" aria-live="assertive" hidden><b id="flashText"></b><small id="flashFrom"></small></div>
 <script src="/js/passkey.js" defer></script>
+<script src="/js/season.js" defer></script>
 <script src="/js/staff.js" defer></script>
 </body>
 </html>

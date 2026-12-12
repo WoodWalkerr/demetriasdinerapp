@@ -1,3 +1,4 @@
+import { publicSeason } from '../lib/seasons.js';
 import crypto from 'node:crypto';
 import { route, BUILD } from '../lib/http.js';
 import { getStaff } from '../lib/auth.js';
@@ -51,6 +52,14 @@ export default route(['GET'], async (req, res) => {
     return res.status(200).send(Buffer.from(m[2], 'base64'));
   }
 
+  if (req.query.season) { // just the seasonal look (staff app, portal)
+    res.setHeader('Vercel-CDN-Cache-Control', 'max-age=60');
+    const [[row]] = await batch([settingsQuery()]);
+    const ss = shapeSettings(row).seasons, pv = String(req.query.preview || '');
+    // ?preview=christmas: that theme's look whatever the date (the "Preview" button in Settings)
+    if (pv && ss.themes[pv]) return res.status(200).json({ season: publicSeason({ ...ss, mode: pv }) });
+    return res.status(200).json({ season: publicSeason(ss) });
+  }
   if (req.query.sync) {
     res.setHeader('Vercel-CDN-Cache-Control', 'max-age=2');
     const [[v]] = await batch([versionQuery()]);
@@ -90,6 +99,7 @@ export default route(['GET'], async (req, res) => {
     loyalty: publicLoyalty(s.loyalty), // stamp card rules (no customer data)
     newsletter: publicNews(s.newsletter), // sign-up pop-up text (the welcome code is only given after signing up)
     upsell,                             // "Add something?" cart suggestions
+    season: publicSeason(s.seasons),     // Christmas / Valentine's / summer look and banner (or null)
     items: byCategory(products, s.categories).filter((p) => !p.hidden && !(s.hideSoldOut && isSoldOut(p))).map(publicProduct), // in your category order; hidden / sold-out-when-hiding left out
     addons: addons.filter((a) => a.active).map(publicAddon),
   });
