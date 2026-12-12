@@ -2074,3 +2074,99 @@ header .xmas-lights .b3{background:#1E88E5;box-shadow:0 0 10px 2px rgba(30,136,2
 @keyframes pk-wobble{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
 @keyframes pk-flicker{0%,100%{opacity:1}30%{opacity:.6}50%{opacity:.95}70%{opacity:.7}}
 @media (prefers-reduced-motion: reduce){.sp .p-heart{animation:none}.season-scene{display:none}}
+/* Add-to-cart: the drink flies into "Your order", the count pops and a +N floats up */
+.fly-ghost{position:fixed;z-index:90;pointer-events:none;border-radius:22px;overflow:hidden;background:var(--bg);box-shadow:0 14px 34px rgba(0,0,0,.25);will-change:transform,opacity}
+.fly-ghost>*,.fly-ghost svg,.fly-ghost img{width:100%;height:100%;object-fit:cover;display:block}
+#fabCount.pop{animation:fab-pop .55s cubic-bezier(.3,1.6,.5,1)}
+@keyframes fab-pop{0%{transform:scale(1)}35%{transform:scale(1.55);background:var(--matcha);color:#fff}100%{transform:scale(1)}}
+.fab{overflow:visible}
+.fab-plus{position:absolute;right:14px;top:-6px;font:700 15px/1 var(--label);color:var(--matcha);pointer-events:none;animation:fab-plus .9s ease-out forwards}
+@keyframes fab-plus{0%{opacity:0;transform:translateY(6px) scale(.8)}20%{opacity:1;transform:translateY(-4px) scale(1.1)}100%{opacity:0;transform:translateY(-34px) scale(1)}}
+@media (prefers-reduced-motion: reduce){#fabCount.pop,.fab-plus{animation:none}.fab-plus{display:none}}
+/* ---- "Your drink, live": animated order scene */
+.ord-live{border-radius:14px;overflow:hidden;background:linear-gradient(180deg,color-mix(in srgb,var(--matcha) 10%,var(--card)),var(--card));border:1px solid var(--line)}
+.ord-live svg{display:block;width:100%;height:auto;max-height:200px}
+.ord-live .lv-cap{margin:0;padding:8px 12px 10px;font:700 15px/1.3 var(--label);text-align:center}
+.lv-cat{fill:#111}.lv-eye{fill:#fff}.lv-pupil{fill:#111;animation:lv-look 3s ease-in-out infinite}.lv-nose{fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round}
+.lv-counter{fill:color-mix(in srgb,var(--ink) 12%,var(--surface))}
+.lv-paper{fill:#fff;stroke:#ddd}.lv-lines{stroke:#bbb;stroke-width:3;stroke-linecap:round}.lv-code{font:700 11px/1 var(--mono,monospace);text-anchor:middle;fill:#333}
+.lv-slip{transform-origin:177px 120px;animation:lv-tilt 2.4s ease-in-out infinite}
+.lv-paw{fill:none;stroke:#111;stroke-width:10;stroke-linecap:round}
+.lv-bubble{font:900 28px/1 var(--display);fill:var(--matcha);animation:lv-pulse 1.2s ease-in-out infinite;transform-origin:78px 24px}
+.lv-bob{animation:lv-bob 2.4s ease-in-out infinite}
+.lv-shaker{fill:#cfd8dc;stroke:#90a4ae;stroke-width:2}.lv-shake{animation:lv-shake .35s ease-in-out infinite alternate;transform-origin:0 -40px}
+.lv-jug{fill:#e3f2fd;stroke:#90a4ae;stroke-width:2}.lv-pitcher{animation:lv-pour 4.8s ease-in-out infinite;transform-origin:244px 20px}
+.lv-stream{fill:none;stroke-width:6;stroke-linecap:round;opacity:.85;animation:lv-stream 4.8s ease-in-out infinite}
+.lv-cup{fill:rgba(255,255,255,.18);stroke:var(--ink);stroke-width:3;stroke-linejoin:round}
+.lv-layer{transform-box:fill-box;transform-origin:50% 100%}
+.lv-fill{animation:lv-fill 4.8s ease-out infinite;animation-delay:var(--d)}
+.lv-pearl{fill:#3a2418}.lv-ice{fill:rgba(255,255,255,.65);stroke:rgba(255,255,255,.9)}
+.lv-ready .lv-ice{animation:lv-float 2s ease-in-out infinite}
+.lv-lid{fill:rgba(255,255,255,.75);stroke:var(--ink);stroke-width:2.5}.lv-straw{stroke:var(--matcha);stroke-width:7;stroke-linecap:round}
+.lv-pop{transform-origin:260px 150px;animation:lv-pop .8s cubic-bezier(.3,1.7,.5,1) both}
+.lv-bag{fill:#C8A27A;stroke:#8a6a48;stroke-width:2}.lv-handle{fill:none;stroke:#8a6a48;stroke-width:5}.lv-bagtxt{font:900 30px/1 var(--display);text-anchor:middle;fill:#fff}
+.lv-wave{transform-origin:36px 30px;animation:lv-wave .5s ease-in-out infinite alternate}
+.lv-confetti rect{animation:lv-confetti 2.2s linear infinite}
+.lv-confetti .c0{fill:#E53935}.lv-confetti .c1{fill:#FDD835}.lv-confetti .c2{fill:#43A047}.lv-confetti .c3{fill:#1E88E5}
+.lv-spark{font:20px/1 sans-serif;fill:#F6C445;animation:lv-pulse 1s ease-in-out infinite;transform-box:fill-box;transform-origin:center}.lv-spark.s2{animation-delay:.5s}
+.lv-panb{fill:#37474f}.lv-egg{fill:#fff}.lv-yolk{fill:#FDB825}.lv-pan{animation:lv-shake .4s ease-in-out infinite alternate;transform-origin:250px 120px}
+.lv-steam{fill:none;stroke:color-mix(in srgb,var(--ink) 30%,transparent);stroke-width:3;stroke-linecap:round;animation:lv-rise 2s ease-in-out infinite}
+.lv-road{fill:#5f6a72}.lv-dash{stroke:#fff;stroke-width:4}.lv-tree{fill:#43A047}.lv-trunk{fill:#795548}
+.lv-scroll{animation:lv-scroll 6s linear infinite}.lv-scroll.fast{animation:lv-dash .45s linear infinite}
+@keyframes lv-dash{to{transform:translateX(-60px)}}
+.lv-roof{fill:#C62828}.lv-wall{fill:#FFF3E0;stroke:#8d6e63}.lv-door{fill:#8d6e63}
+.lv-house{animation:lv-arrive 6s ease-in-out infinite}
+.lv-ride{animation:lv-ride .5s ease-in-out infinite alternate}
+.lv-scooter{fill:var(--matcha)}.lv-box{fill:#C8A27A;stroke:#8a6a48;stroke-width:2}.lv-bar{fill:none;stroke:#333;stroke-width:5;stroke-linecap:round}
+.lv-wheel circle{fill:#222;stroke:#888;stroke-width:3}.lv-wheel path{stroke:#888;stroke-width:2}.lv-wheel{animation:lv-spin .5s linear infinite}
+.lv-wheel{transform-box:fill-box;transform-origin:center}
+@keyframes lv-look{0%,40%,100%{transform:translateX(0)}50%,80%{transform:translateX(4px)}}
+@keyframes lv-tilt{50%{transform:rotate(-5deg) translateY(-3px)}}
+@keyframes lv-pulse{50%{transform:scale(1.3);opacity:.6}}
+@keyframes lv-bob{50%{transform:translateY(-3px)}}
+@keyframes lv-shake{from{transform:rotate(-14deg) translateY(2px)}to{transform:rotate(14deg) translateY(-4px)}}
+@keyframes lv-pour{0%,8%{transform:rotate(0)}18%,72%{transform:rotate(-28deg)}86%,100%{transform:rotate(0)}}
+@keyframes lv-stream{0%,15%,78%,100%{opacity:0}22%,70%{opacity:.85}}
+@keyframes lv-fill{0%{transform:scaleY(0)}35%,92%{transform:scaleY(1)}100%{transform:scaleY(1);opacity:.9}}
+@keyframes lv-float{50%{transform:translateY(-3px)}}
+@keyframes lv-pop{0%{transform:scale(.2) translateY(40px);opacity:0}100%{transform:scale(1);opacity:1}}
+@keyframes lv-wave{from{transform:rotate(-30deg)}to{transform:rotate(20deg)}}
+@keyframes lv-confetti{0%{transform:translateY(0) rotate(0)}100%{transform:translateY(180px) rotate(540deg)}}
+@keyframes lv-rise{0%{transform:translateY(6px);opacity:0}50%{opacity:1}100%{transform:translateY(-10px);opacity:0}}
+@keyframes lv-scroll{to{transform:translateX(-220px)}}
+@keyframes lv-arrive{0%{transform:translateX(80px)}70%,100%{transform:translateX(0)}}
+@keyframes lv-ride{to{transform:translateY(-3px)}}
+@keyframes lv-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion: reduce){.ord-live *{animation:none!important}}
+/* ---- Drink builder: 3D cup preview in the options window */
+.build{display:grid;justify-items:center;gap:6px;margin:4px 0 2px;perspective:700px}
+.b-turn{width:min(170px,46vw);transform-style:preserve-3d;animation:b-turn 6s ease-in-out infinite}
+.b-turn svg{display:block;width:100%;height:auto;overflow:visible}
+@keyframes b-turn{0%,100%{transform:rotateY(-14deg) rotateX(4deg)}50%{transform:rotateY(14deg) rotateX(-2deg)}}
+.b-cup{fill:none;stroke:var(--ink);stroke-width:3.5;stroke-linejoin:round}
+.b-rim{fill:color-mix(in srgb,var(--card) 40%,transparent);stroke:var(--ink);stroke-width:3}
+.b-base{fill:none;stroke:var(--ink);stroke-width:2;opacity:.5}
+.b-shadow{fill:rgba(0,0,0,.14)}
+.b-straw{stroke:var(--matcha);stroke-width:9;stroke-linecap:round}
+.b-surf{opacity:.92}
+.b-fillin{animation:b-fill .9s cubic-bezier(.2,.8,.3,1) both;transform-origin:100px 200px}
+@keyframes b-fill{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+.b-ice{fill:rgba(255,255,255,.55);stroke:rgba(255,255,255,.95);stroke-width:2;animation:b-bob 2.6s ease-in-out infinite;animation-delay:calc(var(--k) * -.4s)}
+@keyframes b-bob{50%{translate:0 -3px}}
+.b-pearl{stroke:rgba(255,255,255,.25);stroke-width:1.5}
+.b-pop{fill:#F25C7A;stroke:#fff;stroke-width:1.2;opacity:.9}
+.b-dot{fill:#F6C445}
+.b-foam{fill:#FFF6E6}
+.b-whip{fill:#FFFDF8;stroke:#CDBB98;stroke-width:2.5}
+.b-tiger{fill:none;stroke:#6B3B16;stroke-width:7;stroke-linecap:round;opacity:.55}
+.b-drop{animation:b-drop .9s cubic-bezier(.35,0,.4,1.4) both;animation-delay:calc(var(--k,0) * 45ms)}
+@keyframes b-drop{from{translate:0 -170px;opacity:0}30%{opacity:1}to{translate:0 0}}
+.b-whip.b-drop,.b-foam.b-drop{animation-name:b-plop}
+@keyframes b-plop{from{translate:0 -40px;opacity:0;scale:1 .6}to{translate:0 0;opacity:1;scale:1 1}}
+.b-sugar{fill:#fff;stroke:#d9c9a8;animation:b-sugar 1s ease-in both;animation-delay:calc(var(--k) * 60ms)}
+@keyframes b-sugar{from{translate:0 -10px;opacity:1}to{translate:0 120px;opacity:0}}
+.b-steam{fill:none;stroke:color-mix(in srgb,var(--ink) 35%,transparent);stroke-width:3;stroke-linecap:round;animation:lv-rise 2s ease-in-out infinite}
+.b-tags{margin:0;display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+.b-tags span{font:600 12px/1 var(--label);padding:6px 9px;border-radius:99px;background:var(--surface);border:1px solid var(--line)}
+@media (prefers-reduced-motion: reduce){.build *{animation:none!important}}
+@media (max-width:600px){.b-turn{width:min(140px,40vw)}}

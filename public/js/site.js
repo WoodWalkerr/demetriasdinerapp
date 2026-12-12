@@ -541,7 +541,90 @@
     // Show the deal price too, e.g. "Add ₱238 · ₱149 with Okinawa for 2" (the cart applies it).
     const dl = cat.deals ? applyDeals([{ id: dlgItem.id, qty: dlgQty, unitCents: unit, addons: addons.map(id => ({ cents: addonById[id]?.price || 0 })) }], dealsAt()) : { offCents: 0 };
     $('#optAdd').textContent = 'Add ' + pesos(unit * dlgQty) + (dl.offCents ? ` · ${pesos(unit * dlgQty - dl.offCents)} with ${dl.applied[0].title}` : '');
+    drawBuild();
   };
+  // ---------- Drink builder: a 3D cup that fills and changes as they pick sweetness, ice and toppings ----------
+  let buildSeen = null; // what was already in the cup, so only new toppings drop in
+  const TOP_KIND = [[/popping/i, 'pop'], [/pearl|boba/i, 'pearl'], [/whip/i, 'whip'], [/cream cheese|cheese foam|sea salt/i, 'foam'], [/espresso|coffee shot/i, 'shot'],
+    [/choco/i, 'choco'], [/matcha/i, 'matcha'], [/brown sugar/i, 'tiger'], [/oat|milk/i, 'milk']];
+  const cupX = (y) => 40 + (y - 40) * 0.0875; // left wall of the cup at height y (cup narrows to the bottom)
+  function drawBuild() {
+    const box = $('#optBuild'); if (!box) return;
+    const it = dlgItem, drink = it && kindOf(it.cat) === 'drink';
+    box.hidden = !drink; if (!drink) { buildSeen = null; return; }
+    const f = $('#optForm'), sweet = +(f.sweet.value || 75), ice = it.hot ? 'none' : (f.ice.value || 'Regular ice');
+    const kinds = new Set([...f.querySelectorAll('input[name=addon]:checked')].map((x) => { const n = addonById[x.value]?.name || ''; return (TOP_KIND.find(([re]) => re.test(n)) || [, 'dot'])[1]; }));
+    const look = drinkLook({ items: [{ id: it.id, name: it.name, cat: it.cat }] }) || { layers: ['#8A5A36', '#F5E9D2', '#8A5A36'], pearls: false };
+    const first = !buildSeen || buildSeen.id !== it.id;
+    const seen = first ? new Set(kinds) : buildSeen.kinds; const fresh = (k) => !seen.has(k) && kinds.has(k);
+    const sweetUp = !first && sweet > buildSeen.sweet;
+    let layers = [...look.layers];
+    if (kinds.has('choco')) layers[0] = '#5A3420';
+    if (kinds.has('matcha')) layers[layers.length - 1] = '#5E9E34';
+    if (kinds.has('milk')) layers[1] = '#FBF3E2';
+    if (kinds.has('shot')) layers.push('#3B2416');
+    const top = kinds.has('foam') || kinds.has('whip') ? 64 : 52, bottom = 196, span = bottom - top;
+    const parts = layers.map((c, i) => [c, i]); let y = bottom, liq = '';
+    const H = parts.map((_, i) => (i === 0 ? 0.42 : 0.58 / (parts.length - 1)));
+    parts.forEach(([c, i]) => { const h = Math.round(span * H[i]); y -= h; liq += `<rect x="0" y="${y}" width="200" height="${h + 2}" fill="${c}"/>`; });
+    // brown sugar "tiger" streaks on the walls
+    if (kinds.has('tiger')) liq += `<path class="b-tiger${fresh('tiger') ? ' b-drop' : ''}" d="M48 ${top + 30} q20 40 6 90 M150 ${top + 20} q-18 46 -4 100 M70 ${top + 10} q10 30 0 60"/>`;
+    const sat = 0.55 + sweet / 220; // sweeter looks richer
+    const pearl = (cls, color) => Array.from({ length: 12 }, (_, k) => `<circle class="${cls}" style="--k:${k}" cx="${62 + (k % 6) * 15 + (k > 5 ? 7 : 0)}" cy="${189 - (k > 5 ? 11 : 0)}" r="6.5" fill="${color}"/>`).join('');
+    let extra = '';
+    if (kinds.has('pearl')) extra += pearl('b-pearl' + (fresh('pearl') ? ' b-drop' : ''), '#2E1A10');
+    if (kinds.has('pop')) extra += Array.from({ length: 8 }, (_, k) => `<circle class="b-pop${fresh('pop') ? ' b-drop' : ''}" style="--k:${k}" cx="${66 + k * 10}" cy="${170 - (k % 3) * 8}" r="5.5"/>`).join('');
+    if (kinds.has('dot')) extra += Array.from({ length: 6 }, (_, k) => `<circle class="b-dot" cx="${70 + k * 12}" cy="${150 + (k % 2) * 10}" r="4"/>`).join('');
+    const nIce = { 'No ice': 0, 'Less ice': 2, 'Regular ice': 4, 'Extra ice': 6 }[ice] || 0;
+    const cubes = Array.from({ length: nIce }, (_, k) => `<rect class="b-ice" style="--k:${k}" x="${56 + (k % 3) * 30 + (k > 2 ? 12 : 0)}" y="${top + 6 + (k > 2 ? 26 : 0) + (k % 2) * 6}" width="24" height="24" rx="5" transform="rotate(${(k * 23) % 30 - 15} ${68 + (k % 3) * 30} ${top + 18})"/>`).join('');
+    const foam = kinds.has('foam') ? `<rect x="0" y="${top - 14}" width="200" height="16" class="b-foam${fresh('foam') ? ' b-drop' : ''}"/>` : '';
+    const whip = kinds.has('whip') ? `<path class="b-whip${fresh('whip') ? ' b-drop' : ''}" d="M42 44 q4 -20 22 -14 q4 -24 36 -20 q32 -4 36 20 q18 -6 22 14 q-58 10 -116 0 Z"/>` : '';
+    const sugar = sweetUp ? Array.from({ length: Math.round(sweet / 12) }, (_, k) => `<rect class="b-sugar" style="--k:${k}" x="${70 + (k * 13) % 60}" y="0" width="4" height="4" rx="1"/>`).join('') : '';
+    const steam = it.hot ? '<path class="b-steam" d="M80 24 q10 -12 0 -24 M100 26 q10 -12 0 -24 M120 24 q10 -12 0 -24"/>' : '';
+    const surf = `<ellipse cx="100" cy="${top}" rx="${100 - cupX(top)}" ry="8" fill="${layers[layers.length - 1]}" class="b-surf"/>`;
+    box.innerHTML = `<div class="b-turn"><svg viewBox="0 0 200 220" role="img" aria-label="Preview of your drink">
+      <defs><clipPath id="bclip"><path d="M${cupX(40)} 40 L${200 - cupX(40)} 40 L${200 - cupX(200)} 200 L${cupX(200)} 200 Z"/></clipPath>
+      <linearGradient id="bshade" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity=".22"/><stop offset=".25" stop-color="#fff" stop-opacity=".25"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".28"/></linearGradient></defs>
+      <ellipse cx="100" cy="210" rx="60" ry="7" class="b-shadow"/>
+      ${steam}<g clip-path="url(#bclip)"><g style="filter:saturate(${sat.toFixed(2)})" class="${first ? 'b-fillin' : ''}">${liq}${surf}</g>${extra}${cubes}${foam}<rect x="0" y="0" width="200" height="220" fill="url(#bshade)"/></g>
+      ${sugar}
+      <path class="b-cup" d="M${cupX(40)} 40 L${200 - cupX(40)} 40 L${200 - cupX(200)} 200 L${cupX(200)} 200 Z"/>
+      <ellipse cx="100" cy="40" rx="${100 - cupX(40)}" ry="9" class="b-rim"/><ellipse cx="100" cy="200" rx="${100 - cupX(200)}" ry="6" class="b-base"/>${whip}
+      <path class="b-straw" d="M118 ${top + 40} L146 0"/></svg></div>
+      <p class="b-tags"><span>🍯 ${sweet}% sweet</span>${it.hot ? '<span>☕ Hot</span>' : `<span>🧊 ${esc(ice)}</span>`}${[...kinds].filter((k) => k !== 'dot').map((k) => `<span>${{ pearl: '⚫ Pearls', pop: '🫧 Popping boba', whip: '🍦 Whipped cream', foam: '☁️ Cream foam', shot: '☕ Extra shot', choco: '🍫 Chocolate', matcha: '🍵 Extra matcha', tiger: '🟤 Brown sugar', milk: '🥛 Oat milk' }[k]}</span>`).join('')}</p>`;
+    buildSeen = { id: it.id, kinds: new Set(kinds), sweet };
+  }
+  // Add-to-cart animation: a copy of the drink's picture flies into "Your order", then the button and count bounce.
+  let addFrom = null;
+  function bumpCart(n) {
+    const f = $('#fab'), c = $('#fabCount'); if (!f) return;
+    f.classList.remove('bump'); void f.offsetWidth; f.classList.add('bump');
+    if (c) { c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); }
+    const plus = document.createElement('span'); plus.className = 'fab-plus'; plus.textContent = '+' + (n || 1); plus.setAttribute('aria-hidden', 'true');
+    f.appendChild(plus); setTimeout(() => plus.remove(), 900);
+  }
+  function flyToCart(from, n) {
+    const f = $('#fab');
+    let calm = false; try { calm = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { /* old browser */ }
+    const r = from && from.isConnected ? from.getBoundingClientRect() : null;
+    const seen = r && r.width && r.bottom > 0 && r.top < innerHeight;
+    if (!f || calm || !seen || !f.animate || getComputedStyle(f).display === 'none') return bumpCart(n);
+    const t = f.getBoundingClientRect(), size = Math.min(140, Math.max(64, Math.min(r.width, r.height)));
+    const ghost = document.createElement('div'); ghost.className = 'fly-ghost'; ghost.setAttribute('aria-hidden', 'true');
+    ghost.innerHTML = from.innerHTML || from.outerHTML;
+    ghost.querySelectorAll('[id]').forEach((e) => e.removeAttribute('id'));
+    Object.assign(ghost.style, { left: (r.left + r.width / 2 - size / 2) + 'px', top: (r.top + r.height / 2 - size / 2) + 'px', width: size + 'px', height: size + 'px' });
+    document.body.appendChild(ghost);
+    const dx = t.left + t.width - 34 - (r.left + r.width / 2), dy = t.top + t.height / 2 - (r.top + r.height / 2);
+    const lift = Math.min(160, Math.max(60, Math.abs(dy) * 0.35));
+    const a = ghost.animate([
+      { transform: 'translate(0,0) scale(1) rotate(0deg)', opacity: 1 },
+      { transform: `translate(${dx * 0.45}px, ${dy * 0.45 - lift}px) scale(.75) rotate(-14deg)`, opacity: 1, offset: 0.45 },
+      { transform: `translate(${dx}px, ${dy}px) scale(.16) rotate(8deg)`, opacity: 0.6 },
+    ], { duration: 720, easing: 'cubic-bezier(.45,.05,.55,.95)' });
+    const done = () => { ghost.remove(); bumpCart(n); };
+    a.onfinish = done; a.oncancel = done;
+  }
   function startAdd(id) {
     const it = byId[id]; if (!it || it.soldOut || it.price == null) return;
     dlgItem = it; dlgQty = 1; $('#optForm').reset();
@@ -554,7 +637,7 @@
       <div class="grp grp-addons"><h4>${GROUP_LABEL[g]} <span style="text-transform:none;letter-spacing:0">(pick any)</span></h4><div class="seg">
         ${list.map(a => `<input type="checkbox" name="addon" id="ad-${a.id}" value="${a.id}"><label for="ad-${a.id}">${esc(a.name)} <small>+${pesos(a.price)}</small></label>`).join('')}
       </div></div>`).join('');
-    refreshDlg(); dlg.showModal();
+    buildSeen = null; refreshDlg(); dlg.showModal();
   }
   $('#optForm').addEventListener('change', refreshDlg);
   $('#qMinus').onclick = () => { dlgQty = Math.max(1, dlgQty - 1); refreshDlg(); };
@@ -565,12 +648,12 @@
     const ex = cart.find(l => l.key === key);
     if (ex) ex.qty = Math.min(20, ex.qty + dlgQty); else cart.push({ key, id: dlgItem.id, qty: dlgQty, opts, addons });
     dlg.close(); renderCart();
-    const f = $('#fab'); f.classList.remove('bump'); void f.offsetWidth; f.classList.add('bump');
+    flyToCart(addFrom, dlgQty); addFrom = null;
     toast(`${dlgQty > 1 ? dlgQty + ' × ' : ''}${dlgItem.name} added`);
   };
-  grid.addEventListener('click', e => { const b = e.target.closest('[data-add]'); if (b) startAdd(b.dataset.add); });
+  grid.addEventListener('click', e => { const b = e.target.closest('[data-add]'); if (b) { addFrom = b.closest('.card')?.querySelector('.art') || b; startAdd(b.dataset.add); } });
   const heroMap = { matcha: 'strawberry-matcha', coffee: 'iced-spanish-latte', milktea: 'okinawa' };
-  $('#heroAdd').onclick = () => { auto = false; startAdd(heroMap[hero.dataset.mode]); };
+  $('#heroAdd').onclick = () => { auto = false; addFrom = document.querySelector('.stage svg.cup'); startAdd(heroMap[hero.dataset.mode]); };
   const applyHero = () => { const it = byId[heroMap[hero.dataset.mode]]; $('#heroAdd').disabled = !it || it.soldOut || it.price == null; };
   sws.forEach(b => b.addEventListener('click', applyHero));
 
@@ -1022,7 +1105,7 @@
     const key = it.id + '|' + JSON.stringify(opts) + '||up';
     const ex = cart.find(l => l.key === key);
     if (ex) ex.qty = Math.min(20, ex.qty + 1); else cart.push({ key, id: it.id, qty: 1, opts, addons: [], upsell: true });
-    toast(`${it.name} added${drink ? ' (75% sweet, regular ice)' : ''}`); renderCart();
+    toast(`${it.name} added${drink ? ' (75% sweet, regular ice)' : ''}`); renderCart(); bumpCart(1);
   });
 
   // ---------- order again (past orders are remembered on this phone) ----------
@@ -1133,6 +1216,83 @@
     const canChat = st !== 'cancelled' && !(st === 'done' && Date.now() - o.at > 3 * 3600e3);
     return { st, main, canChat };
   }
+  // ---------- "Your drink, live": an animated scene starring the cat that follows the real order status ----------
+  const liveStage = {}; // order id -> stage shown last, so the chime only plays on a real change
+  const DRINK_COLORS = [[/strawberr/i, '#F0839A'], [/matcha/i, '#6FAE3E'], [/ube|taro/i, '#9C7AC8'], [/orange/i, '#F29A2E'], [/okinawa|hokkaido|brown sugar|milk ?tea|wintermelon/i, '#C08A52'],
+    [/choco|cocoa|mocha/i, '#6B4128'], [/pistachio/i, '#A8C46A'], [/blue|lemon|soda|fruit/i, '#E8506A'], [/coffee|latte|americano|espresso|spanish|caramel|macchiato|cappuccino|hojicha/i, '#8A5A36']];
+  function drinkLook(o) {
+    const items = (o.items || []).map((i) => byId[i.id] || i).filter(Boolean);
+    const drink = items.find((i) => kindOf(i.cat) === 'drink') || ((o.items || []).find((i) => DRINK_COLORS.some(([re]) => re.test(i.name || ''))));
+    if (!drink) return null;
+    const name = drink.name || '', found = [];
+    for (const [re, c] of DRINK_COLORS) if (re.test(name) && !found.includes(c)) found.push(c);
+    const base = found[0] || '#8A5A36', top = found[1] || (/(latte|milk|cream|spanish|matcha|okinawa|ube)/i.test(name) ? '#F5E9D2' : base);
+    return { name, layers: found.length > 1 ? [found[0], '#F5E9D2', found[1]] : [base, top === base ? base : '#F5E9D2', top], hot: !!drink.hot, pearls: /boba|pearl|okinawa|milk ?tea/i.test(name) };
+  }
+  const CAT = '<path d="M-46 66 Q-50 20 -36 0 L-40 -32 L-14 -12 Q2 -18 18 -12 L42 -32 L38 2 Q52 22 46 66 Z" class="lv-cat"/>'
+    + '<g class="lv-eyes"><circle cx="-17" cy="20" r="11" class="lv-eye"/><circle cx="19" cy="20" r="11" class="lv-eye"/><circle cx="-15" cy="22" r="5.5" class="lv-pupil"/><circle cx="21" cy="22" r="5.5" class="lv-pupil"/></g>'
+    + '<path d="M-2 36 l3 3 l3 -3" class="lv-nose"/>';
+  function cupSvg(look, fill) { // a clear cup with layers that rise; fill: 'pour' | 'full'
+    const L = look.layers, h = [34, 22, 26], pour = fill === 'pour';
+    let y = 150, out = '';
+    L.forEach((c, i) => { y -= h[i]; out += `<rect class="lv-layer${pour ? ' lv-fill' : ''}" style="--d:${i * 1.6}s" x="${222 - (150 - y) * 0.12}" y="${y}" width="${76 + (150 - y) * 0.24}" height="${h[i] + 1}" fill="${c}"/>`; });
+    const pearls = look.pearls ? [0, 1, 2, 3, 4, 5].map((k) => `<circle class="lv-pearl" cx="${232 + (k % 3) * 22 + (k > 2 ? 11 : 0)}" cy="${145 - (k > 2 ? 9 : 0)}" r="5"/>`).join('') : '';
+    const ice = look.hot ? '' : `<rect class="lv-ice" x="236" y="${pour ? 120 : 82}" width="18" height="18" rx="4"/><rect class="lv-ice" x="262" y="${pour ? 126 : 92}" width="16" height="16" rx="4"/>`;
+    return `<defs><clipPath id="lvc"><path d="M216 64 L304 64 L294 152 L226 152 Z"/></clipPath></defs><g clip-path="url(#lvc)">${out}${pearls}${ice}</g><path class="lv-cup" d="M216 64 L304 64 L294 152 L226 152 Z"/>`;
+  }
+  function liveScene(o, st) {
+    const look = drinkLook(o), deliv = o.orderType === 'delivery';
+    const first = (o.items || [])[0]?.name || 'your order';
+    if (st === 'new') return { cap: o.scheduledFor ? `We've got your order for ${whenWord(o.scheduledFor)} 📝` : 'Order received! The cat is reading it 📝', svg:
+      `<rect class="lv-counter" x="0" y="122" width="320" height="38"/><g transform="translate(118 70)"><g class="lv-bob">${CAT}</g></g>
+       <g class="lv-slip"><rect x="148" y="52" width="58" height="70" rx="4" class="lv-paper"/><path d="M156 66 h40 M156 78 h34 M156 90 h40 M156 102 h24" class="lv-lines"/><text x="177" y="116" class="lv-code">#${esc(o.code)}</text></g>
+       <path class="lv-paw" d="M138 112 q10 -14 16 -4"/><text x="70" y="34" class="lv-bubble">!</text>` };
+    if (st === 'making') return { cap: look ? `Making your ${esc(look.name)} 🍹` : `Cooking ${esc(first)} 🍳`, svg: look
+      ? `<rect class="lv-counter" x="0" y="152" width="320" height="8"/><g transform="translate(90 86)"><g class="lv-shake"><rect x="-14" y="-78" width="28" height="44" rx="6" class="lv-shaker"/><rect x="-10" y="-88" width="20" height="12" rx="4" class="lv-shaker lv-lidtop"/></g>${CAT}</g>
+         <g class="lv-pitcher"><path d="M226 6 L262 6 L258 34 L232 34 Z" class="lv-jug"/><path class="lv-stream" d="M258 30 Q262 46 260 64" stroke="${look.layers[look.layers.length - 1]}"/></g>${cupSvg(look, 'pour')}`
+      : `<rect class="lv-counter" x="0" y="152" width="320" height="8"/><g transform="translate(90 86)">${CAT}</g><g class="lv-pan"><ellipse cx="250" cy="118" rx="52" ry="14" class="lv-panb"/><rect x="296" y="112" width="26" height="8" rx="4" class="lv-panb"/><circle cx="236" cy="112" r="8" class="lv-egg"/><circle cx="236" cy="112" r="3.5" class="lv-yolk"/></g><path class="lv-steam" d="M232 90 q8 -10 0 -20 q-8 -10 0 -20 M256 92 q8 -10 0 -20 q-8 -10 0 -20 M278 90 q8 -10 0 -20"/>` };
+    if (st === 'ready') return { cap: deliv ? 'Ready! The rider is picking it up 🎉' : 'Ready! Come grab it at the counter 🎉', party: true, svg:
+      `<g class="lv-confetti">${Array.from({ length: 16 }, (_, i) => `<rect x="${12 + i * 19}" y="-10" width="6" height="10" rx="1" class="c${i % 4}" style="animation-delay:${(i % 5) * 0.35}s"/>`).join('')}</g>
+       <g transform="translate(90 86)"><g class="lv-wave"><ellipse cx="44" cy="10" rx="10" ry="7" class="lv-cat"/></g>${CAT}</g>
+       <g class="lv-pop">${look ? cupSvg(look, 'full') + '<path class="lv-lid" d="M210 58 Q260 38 310 58 L306 66 L214 66 Z"/><path class="lv-straw" d="M268 50 L284 6"/>'
+         : '<rect x="214" y="70" width="88" height="80" rx="8" class="lv-bag"/><path d="M234 70 q24 -30 48 0" class="lv-handle"/><text x="258" y="122" class="lv-bagtxt">D.</text>'}</g>
+       <text x="200" y="30" class="lv-spark">✦</text><text x="300" y="100" class="lv-spark s2">✦</text>` };
+    if (st === 'delivering') return { cap: 'On the way to you! 🛵', svg:
+      `<g class="lv-scroll"><g class="lv-trees">${[0, 1, 2, 3, 4, 5].map((k) => `<g transform="translate(${k * 110} 0)"><rect x="18" y="92" width="6" height="22" class="lv-trunk"/><circle cx="21" cy="84" r="16" class="lv-tree"/></g>`).join('')}</g></g>
+       <rect x="0" y="114" width="320" height="46" class="lv-road"/><g class="lv-scroll fast"><path class="lv-dash" d="${Array.from({ length: 12 }, (_, k) => `M${k * 60} 138 h30`).join(' ')}"/></g>
+       <g class="lv-house"><path d="M262 76 L296 50 L330 76 Z" class="lv-roof"/><rect x="268" y="76" width="56" height="40" class="lv-wall"/><rect x="288" y="92" width="14" height="24" class="lv-door"/></g>
+       <g transform="translate(120 0)"><g class="lv-ride"><g transform="translate(0 66) scale(.62)">${CAT}</g><rect x="-34" y="92" width="74" height="16" rx="8" class="lv-scooter"/><rect x="-44" y="70" width="22" height="22" rx="4" class="lv-box"/><path d="M32 92 L40 64 L52 62" class="lv-bar"/>
+         <g transform="translate(-22 112)"><g class="lv-wheel"><circle r="11"/><path d="M-11 0 h22 M0 -11 v22"/></g></g><g transform="translate(30 112)"><g class="lv-wheel"><circle r="11"/><path d="M-11 0 h22 M0 -11 v22"/></g></g></g></g>` };
+    return null;
+  }
+  function liveChime() {
+    try { navigator.vibrate?.([180, 90, 180]); } catch { /* not supported */ }
+    try {
+      const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
+      const ac = new A(), t = ac.currentTime;
+      [[880, 0], [1175, 0.16], [1568, 0.32]].forEach(([f, d]) => {
+        const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, t + d); g.gain.exponentialRampToValueAtTime(0.25, t + d + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.5);
+        o.connect(g).connect(ac.destination); o.start(t + d); o.stop(t + d + 0.55);
+      });
+      setTimeout(() => ac.close?.(), 1200);
+    } catch { /* sound blocked */ }
+  }
+  function showLive(box, o, st) {
+    if (!box) return;
+    const ps = o.paymentStatus || 'unpaid', online = ['gcash', 'paymaya', 'card'].includes(o.paymentMethod);
+    const waiting = (online && ps === 'pending') || (o.paymentMethod === 'qrph' && ps !== 'paid' && ps !== 'submitted');
+    const stage = waiting || ['rejected', 'expired', 'failed', 'voided', 'refunded'].includes(ps) ? '' : st;
+    const key = stage + '|' + (o.items || []).length;
+    if (box.dataset.k === key) return;
+    const prev = liveStage[o.id]; liveStage[o.id] = stage;
+    const sc = stage ? liveScene(o, stage) : null;
+    box.dataset.k = key; box.hidden = !sc;
+    if (!sc) { box.innerHTML = ''; return; }
+    box.className = 'ord-live lv-' + stage;
+    box.innerHTML = `<svg viewBox="0 0 320 160" role="img" aria-label="${esc(sc.cap.replace(/[^\w\s!',.#-]/g, '').trim())}">${sc.svg}</svg><p class="lv-cap">${sc.cap}</p>`;
+    if (prev !== undefined && prev !== stage && (stage === 'ready' || stage === 'delivering')) liveChime();
+  }
   function renderMine() {
     ls.set('dd-orders', mine.map(o => ({ ...o, qr: undefined })));
     const box = $('#mine'); box.hidden = !mine.length;
@@ -1145,7 +1305,7 @@
       if (!el) {
         el = document.createElement('div'); el.dataset.ord = o.id;
         const quick = o.orderType === 'delivery' ? ["Where's my order?", "I'm outside / at the gate", 'Thank you!'] : ['Is my order ready?', "I'm on my way", "I'm here"];
-        el.innerHTML = `<div class="ord-main"></div>
+        el.innerHTML = `<div class="ord-live" hidden></div><div class="ord-main"></div>
           <div class="chat" hidden>
             <button class="chat-toggle" type="button" data-chat="${esc(o.id)}"></button>
             <div class="chat-body" hidden>
@@ -1163,6 +1323,7 @@
       const v = orderView(o), msgs = o.messages || [];
       el.className = `ord ${v.st}`;
       setHtml(el.querySelector('.ord-main'), v.main);
+      showLive(el.querySelector('.ord-live'), o, v.st);
       const chatOpen = openChats.has(o.id);
       const unread = msgs.filter(m => m.from === 'staff' && new Date(m.at) > new Date(o.seenAt || 0)).length;
       el.querySelector('.chat').hidden = !(v.canChat || msgs.length);
