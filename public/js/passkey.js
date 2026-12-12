@@ -11,6 +11,7 @@
     if (e && (e.name === 'NotAllowedError' || e.name === 'AbortError')) return new Error('Cancelled. Try again when you are ready.');
     if (e && e.name === 'InvalidStateError') return new Error('This device is already added.');
     if (e && e.name === 'SecurityError') return new Error('Fingerprint sign-in only works on the real website address.');
+    if (e && (e.name === 'UnknownError' || e.name === 'NotReadableError' || /credential manager/i.test(e.message || ''))) return new Error("This phone's passkey saver isn't working. On Android: Settings → search \"Passkeys\" (or \"Passwords & accounts\") → choose Google as the service, update Google Play services, restart the phone, then try again. You can keep signing in with your password meanwhile.");
     return e instanceof Error ? e : new Error('Something went wrong. Try again.');
   };
   const supported = () => !!(window.PublicKeyCredential && navigator.credentials && navigator.credentials.get);
