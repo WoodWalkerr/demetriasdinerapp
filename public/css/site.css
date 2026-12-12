@@ -2191,3 +2191,11 @@ header .xmas-lights .b3{background:#1E88E5;box-shadow:0 0 10px 2px rgba(30,136,2
   .st-row>span:last-child{white-space:normal}
   .row4{grid-template-columns:1fr}
 }
+/* Sign-up pop-up: breathing room between the title, the gift note, the fields and the button */
+#newsMain,#newsDone{display:grid;gap:14px}
+#newsMain .news-text{margin-top:-6px}
+.news-gift{padding:12px 14px;line-height:1.45}
+.news-dlg .field label{display:block;margin-bottom:6px}
+#newsGo{margin-top:4px}
+.news-fine{margin-top:-2px}
+#newsNote:empty{display:none}
