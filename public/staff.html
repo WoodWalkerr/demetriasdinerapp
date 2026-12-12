@@ -36,6 +36,8 @@
     <h1>Staff sign in</h1>
     <div class="field"><label for="uname">Username</label><input id="uname" autocomplete="username" autocapitalize="none" spellcheck="false" required></div>
     <div class="field"><label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password" required></div>
+    <div class="field" id="code2Box" hidden><label for="code2">6-digit code</label><input id="code2" inputmode="numeric" autocomplete="one-time-code" maxlength="9" placeholder="123456" spellcheck="false" autocapitalize="none">
+      <small class="hint">Open your authenticator app (Google Authenticator, Microsoft Authenticator…) and type the code for Demetria's Diner. Lost your phone? Type one of your backup codes.</small></div>
     <button class="btn" type="submit" id="loginBtn">Sign in</button>
     <p class="note" id="loginNote" role="status"></p>
     <p class="hint">First time? Sign in as <b>admin</b> with the <b>STAFF_PASSWORD</b> from your settings. Then add your staff in <b>Users</b>.</p>
@@ -67,6 +69,7 @@
             <a class="menu-link" href="/portal">🕒 My time in / out (DTR)</a>
             <button type="button" id="notifBtn">🔔 Phone notifications</button>
             <button type="button" id="pwBtn">Change my password</button>
+            <button type="button" id="tfBtn">🔐 Two-step login <small id="tfState" class="muted"></small></button>
             <button type="button" id="logoutBtn">Sign out</button>
           </div>
         </div>
@@ -1098,6 +1101,7 @@
       <div class="field"><label for="udPass" id="udPassL">Password</label><input id="udPass" type="text" maxlength="100" autocomplete="new-password" placeholder="at least 8 characters"></div>
       <div class="field"><label for="udRole">Role</label><select id="udRole"><option value="employee">Employee (time in / out only)</option><option value="cashier">Cashier</option><option value="manager">Manager</option><option value="admin">Admin (everything)</option></select></div>
     </div>
+    <div class="ud-2fa" id="ud2fa" hidden><span>🔐 Two-step login is <b>on</b> for this person.</span><button class="linkbtn bad-t" type="button" id="ud2faOff">Turn off (lost phone)</button></div>
     <div class="field" id="udEmailBox" hidden><label for="udEmail">Email <span class="muted">(optional · for payslips and team emails)</span></label><input id="udEmail" type="email" maxlength="120" autocapitalize="none" spellcheck="false" placeholder="name@gmail.com"></div>
     <fieldset class="perm-list" id="udPerms"><legend>Can do</legend></fieldset>
       <fieldset class="ud-locs" id="udSr" hidden><legend>🧾 Shift sales report</legend><label class="ud-sr"><input type="checkbox" id="udSrOn"> Can fill in shift sales reports in their portal</label><p class="hint">Only people you tick here see the Report tab. Admins always can.</p></fieldset>
@@ -1117,6 +1121,37 @@
     <button class="btn" type="submit" style="justify-content:center">Change password</button>
     <p class="note" id="pwNote" role="status"></p>
   </form>
+</dialog>
+
+<dialog id="tfDlg" class="tf-dlg" aria-labelledby="tfTitle">
+  <div class="dlg">
+    <div class="qr-head"><h3 id="tfTitle">🔐 Two-step login</h3><button class="x" type="button" id="tfClose" aria-label="Close">×</button></div>
+    <div id="tfOff" hidden>
+      <p>Even if someone learns your password, they can't sign in without the <b>6-digit code</b> from your phone.</p>
+      <ol class="tf-steps"><li>Install a free authenticator app: <b>Google Authenticator</b> or <b>Microsoft Authenticator</b>.</li><li>Tap <b>Turn on</b> and scan the code with the app.</li><li>Type the 6-digit code it shows.</li></ol>
+      <button class="btn" type="button" id="tfStart">Turn on</button>
+    </div>
+    <div id="tfScan" hidden>
+      <p><b>1.</b> In your authenticator app, tap <b>+</b> and <b>Scan a QR code</b>:</p>
+      <div class="tf-qr" id="tfQr"></div>
+      <p class="hint">Can't scan? Choose "Enter a setup key" and type: <code id="tfKey"></code></p>
+      <div class="field"><label for="tfCode"><b>2.</b> Type the 6-digit code it shows</label><input id="tfCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456"></div>
+      <button class="btn" type="button" id="tfConfirm">Turn on two-step login</button>
+    </div>
+    <div id="tfCodes" hidden>
+      <p class="tf-ok">✅ <b>Two-step login is on.</b></p>
+      <p><b>Save these backup codes</b> somewhere safe (a photo, or written down). If you lose your phone, each one lets you sign in <b>once</b>. They won't be shown again.</p>
+      <ul class="tf-list" id="tfList"></ul>
+      <div class="row-btns"><button class="btn ghost" type="button" id="tfCopy">Copy</button><button class="btn ghost" type="button" id="tfSave">Download</button><button class="btn" type="button" id="tfDone">I saved them</button></div>
+    </div>
+    <div id="tfOn" hidden>
+      <p class="tf-ok">✅ <b>On.</b> You'll be asked for a code from your phone when you sign in.</p>
+      <p class="hint" id="tfLeft"></p>
+      <div class="field"><label for="tfPw">Your password (to make changes)</label><input id="tfPw" type="password" autocomplete="current-password"></div>
+      <div class="row-btns"><button class="btn ghost" type="button" id="tfNew">New backup codes</button><button class="btn ghost danger" type="button" id="tfOffBtn">Turn off</button></div>
+    </div>
+    <p class="note" id="tfNote" role="status"></p>
+  </div>
 </dialog>
 
 <dialog id="rtDlg" class="rt-dlg" aria-labelledby="rtTitle">

@@ -1920,3 +1920,16 @@ body.sees-cost .field.cost-col{display:grid}
 .bad-t{color:var(--danger)}
 .pm-dlg{width:min(520px,calc(100vw - 32px))}
 .pm-list{max-height:min(50vh,380px)}
+
+.tf-dlg .dlg{max-width:440px}
+.tf-steps{margin:8px 0 14px;padding-left:20px;line-height:1.6}
+.tf-qr{display:flex;justify-content:center;background:#fff;border-radius:12px;padding:10px;margin:8px auto;max-width:220px}
+.tf-qr svg{width:200px;height:200px;display:block}
+.tf-dlg code{font:600 14px var(--mono);letter-spacing:.04em;word-break:break-all}
+.tf-ok{color:var(--matcha)}
+.tf-list{list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:0;margin:10px 0 14px}
+.tf-list li{background:color-mix(in srgb,var(--matcha) 10%,transparent);border-radius:8px;padding:8px;text-align:center}
+.tf-dlg .row-btns{display:flex;flex-wrap:wrap;gap:8px}
+.ud-2fa{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--matcha) 10%,transparent);margin-bottom:12px;font-size:14px}
+#tfState{font-weight:400}
+.tf-dlg .hint{margin-bottom:12px}

@@ -176,7 +176,7 @@
     $('#app').hidden = true; $('#loginView').hidden = false; setTimeout(() => $('#uname').focus(), 50);
   }
   function setMe(d) {
-    me = d; perms = new Set(d.user.perms);
+    me = d; perms = new Set(d.user.perms); $('#tfState').textContent = d.user.twoFactor ? '· on' : '· off';
     applyTheme(d.user.theme || 'auto');
     $('#userName').textContent = d.user.name;
     $('#userRole').textContent = `${d.roles[d.user.role]?.label || d.user.role} · @${d.user.username}`;
@@ -217,8 +217,9 @@
     const btn = $('#loginBtn'), note = $('#loginNote');
     btn.disabled = true; note.textContent = ''; note.classList.remove('err');
     try {
-      const d = await api('/api/staff/login', { method: 'POST', body: { username: $('#uname').value, password: $('#pw').value } });
-      $('#pw').value = ''; seen = null; seenMsgs = null; await showApp(d);
+      const d = await api('/api/staff/login', { method: 'POST', body: { username: $('#uname').value, password: $('#pw').value, code: $('#code2').value.trim() } });
+      if (d.need2fa) { $('#code2Box').hidden = false; $('#code2').focus(); note.textContent = 'Now type the 6-digit code from your authenticator app.'; btn.disabled = false; return; }
+      $('#pw').value = ''; $('#code2').value = ''; $('#code2Box').hidden = true; seen = null; seenMsgs = null; await showApp(d);
     } catch (err) { note.textContent = err.message; note.classList.add('err'); }
     btn.disabled = false;
   });
@@ -227,6 +228,42 @@
   $('#logoutBtn').onclick = async () => { await fetch('/api/staff/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {}); showLogin(); };
   $('#pwBtn').onclick = () => { $('#userPop').hidden = true; $('#pwForm').reset(); $('#pwNote').textContent = ''; $('#pwDlg').showModal(); };
   $('#pwClose').onclick = () => $('#pwDlg').close();
+  // ---- two-step login (your own account)
+  let tfCodesList = [];
+  const tfShow = (part) => { ['tfOff', 'tfScan', 'tfCodes', 'tfOn'].forEach(id => { $('#' + id).hidden = id !== part; }); $('#tfNote').textContent = ''; $('#tfNote').classList.remove('err'); };
+  const tfErr = (err) => { $('#tfNote').textContent = err.message; $('#tfNote').classList.add('err'); };
+  const tfMark = () => { $('#tfState').textContent = me?.user?.twoFactor ? '· on' : '· off'; };
+  async function tfOpen() {
+    $('#userPop').hidden = true; $('#tfPw').value = '';
+    try { const s = await api('/api/staff/twofa'); if (s.on) { $('#tfLeft').textContent = `${s.backupLeft} backup code${s.backupLeft === 1 ? '' : 's'} left.`; tfShow('tfOn'); } else tfShow('tfOff'); $('#tfDlg').showModal(); }
+    catch (err) { fail(err); }
+  }
+  function tfShowCodes(codes) { tfCodesList = codes; $('#tfList').innerHTML = codes.map(c => `<li><code>${esc(c)}</code></li>`).join(''); tfShow('tfCodes'); }
+  $('#tfBtn').onclick = tfOpen;
+  $('#tfClose').onclick = () => $('#tfDlg').close();
+  $('#tfStart').onclick = async () => {
+    try { const r = await api('/api/staff/twofa', { method: 'POST', body: { action: 'start' } }); $('#tfQr').innerHTML = r.qr; $('#tfKey').textContent = r.secret; $('#tfCode').value = ''; tfShow('tfScan'); setTimeout(() => $('#tfCode').focus(), 50); }
+    catch (err) { tfErr(err); }
+  };
+  $('#tfConfirm').onclick = async () => {
+    try { const r = await api('/api/staff/twofa', { method: 'POST', body: { action: 'confirm', code: $('#tfCode').value.trim() } }); me.user.twoFactor = true; tfMark(); tfShowCodes(r.codes); }
+    catch (err) { tfErr(err); }
+  };
+  $('#tfCode').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('#tfConfirm').click(); } });
+  $('#tfCopy').onclick = async () => { try { await navigator.clipboard.writeText(tfCodesList.join('\n')); toast('Copied'); } catch { toast('Select the codes and copy them'); } };
+  $('#tfSave').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([`Demetria's Diner backup codes for ${me.user.username}\nEach code works once.\n\n${tfCodesList.join('\n')}\n`], { type: 'text/plain' })); a.download = 'demetrias-backup-codes.txt'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
+  $('#tfDone').onclick = () => { $('#tfDlg').close(); toast('🔐 Two-step login is on'); };
+  $('#tfNew').onclick = async () => {
+    if (!$('#tfPw').value) return tfErr(new Error('Type your password first.'));
+    try { const r = await api('/api/staff/twofa', { method: 'POST', body: { action: 'codes', password: $('#tfPw').value } }); tfShowCodes(r.codes); }
+    catch (err) { tfErr(err); }
+  };
+  $('#tfOffBtn').onclick = async () => {
+    if (!$('#tfPw').value) return tfErr(new Error('Type your password first.'));
+    if (!confirm('Turn off two-step login? Your account will only be protected by your password.')) return;
+    try { await api('/api/staff/twofa', { method: 'POST', body: { action: 'off', password: $('#tfPw').value } }); me.user.twoFactor = false; tfMark(); $('#tfDlg').close(); toast('Two-step login is off'); }
+    catch (err) { tfErr(err); }
+  };
   $('#pwForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     try { await api('/api/staff/me', { method: 'PUT', body: { currentPassword: $('#pwOld').value, newPassword: $('#pwNew').value } }); $('#pwDlg').close(); toast('Password changed'); }
@@ -3277,7 +3314,7 @@
   async function loadUsers() { try { usersData = await api('/api/staff/users'); renderUsers(); } catch (e) { fail(e); } }
   function renderUsers() {
     $('#userRows').innerHTML = usersData.users.map(u => `<tr><td><b>${esc(u.name)}</b>${u.id === me.user.id ? ' <small class="hint">(you)</small>' : ''}${u.mustChangePassword ? ' <small class="att-chip warn" title="Still using the temporary password you gave them">temporary password</small>' : ''}</td><td class="mono">${esc(u.username)}</td>
-      <td>${esc(usersData.roles[u.role]?.label || u.role)}</td><td class="perm-chips">${u.perms.map(p => `<span>${esc(p.replace('_', ' '))}</span>`).join('')}${u.shiftReport ? '<span class="loc-chip">🧾 shift report</span>' : ''}${u.email ? '<span class="loc-chip">✉️ email</span>' : ''}${(usersData.restrictedLocations || []).filter(l => u.role === 'admin' || (u.locs || []).includes(l.key)).map(l => `<span class="loc-chip">📍 ${esc(l.name)}</span>`).join('')}</td>
+      <td>${esc(usersData.roles[u.role]?.label || u.role)}</td><td class="perm-chips">${u.perms.map(p => `<span>${esc(p.replace('_', ' '))}</span>`).join('')}${u.shiftReport ? '<span class="loc-chip">🧾 shift report</span>' : ''}${u.email ? '<span class="loc-chip">✉️ email</span>' : ''}${u.twoFactor ? '<span class="loc-chip">🔐 2-step</span>' : ''}${(usersData.restrictedLocations || []).filter(l => u.role === 'admin' || (u.locs || []).includes(l.key)).map(l => `<span class="loc-chip">📍 ${esc(l.name)}</span>`).join('')}</td>
       <td>${u.active ? '<span class="pill paid">Active</span>' : '<span class="pill cancelled">Off</span>'}</td><td class="when">${u.lastLogin ? fmtDT(u.lastLogin) : 'never'}</td>
       <td><button class="linkbtn" type="button" data-edit-user="${esc(u.id)}">Edit</button></td></tr>`).join('');
   }
@@ -3296,6 +3333,7 @@
     const RL = usersData.restrictedLocations || [];
     $('#udLocs').hidden = !(me.user.role === 'admin' && RL.length);
     $('#udSr').hidden = me.user.role !== 'admin'; // only an admin hands out shift sales reports
+    $('#ud2fa').hidden = !(u?.twoFactor && me.user.role === 'admin');
     $('#udEmailBox').hidden = me.user.role !== 'admin'; $('#udEmail').value = u?.email || ''; // payslips go there, so only an admin sets it
     $('#udSrOn').checked = !!(u && (u.role === 'admin' || u.shiftReport)); $('#udSrOn').disabled = u?.role === 'admin';
     $('#udLocList').innerHTML = RL.map(l => `<label><input type="checkbox" value="${esc(l.key)}" ${u && (u.role === 'admin' || (u.locs || []).includes(l.key)) ? 'checked' : ''} ${u?.role === 'admin' ? 'disabled' : ''}> ${esc(l.name)}${u?.role === 'admin' ? ' <small class="hint">(admins always)</small>' : ''}</label>`).join('');
@@ -3306,6 +3344,11 @@
   $('#newUserBtn').onclick = () => openUser(null);
   $('#userRows').addEventListener('click', e => { const b = e.target.closest('[data-edit-user]'); if (b) openUser(usersData.users.find(u => u.id === b.dataset.editUser)); });
   $('#udClose').onclick = () => $('#userDlg').close();
+  $('#ud2faOff').onclick = async () => {
+    if (!editUser || !confirm(`Turn off two-step login for ${editUser.name}?\nUse this when they lost their phone. They can turn it on again from their name menu.`)) return;
+    try { const u = await api('/api/staff/users', { method: 'PUT', body: { id: editUser.id, reset2fa: true } }); editUser.twoFactor = false; $('#ud2fa').hidden = true; toast(`Two-step login is off for ${u.name}`); loadUsers(); }
+    catch (err) { fail(err); }
+  };
   $('#userForm').addEventListener('submit', async e => {
     e.preventDefault();
     const body = { name: $('#udName').value, username: $('#udUser').value, role: $('#udRole').value, active: $('#udActive').checked, perms: $$('#udPerms input:checked').map(i => i.value) };

@@ -39,6 +39,8 @@
     <p class="hint">Use the username and password your admin gave you.</p>
     <div class="field"><label for="lUser">Username</label><input id="lUser" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="30" required></div>
     <div class="field"><label for="lPw">Password</label><input id="lPw" type="password" autocomplete="current-password" maxlength="100" required></div>
+    <div class="field" id="lCodeBox" hidden><label for="lCode">6-digit code</label><input id="lCode" inputmode="numeric" autocomplete="one-time-code" maxlength="9" placeholder="123456" spellcheck="false" autocapitalize="none">
+      <small class="hint">Open your authenticator app (Google Authenticator, Microsoft Authenticator…) and type the code for Demetria's Diner. Lost your phone? Type one of your backup codes.</small></div>
     <button class="btn" type="submit" id="lGo">Sign in</button>
     <p class="note" id="lNote" role="status"></p>
     <p class="hint-sm">Forgot your password? Ask your admin to reset it. You'll choose a new one when you sign in.</p>
