@@ -20,7 +20,7 @@
     let c;
     try {
       c = await navigator.credentials.get({ publicKey: {
-        challenge: toBuf(o.challenge), rpId: o.rpId, timeout: o.timeout, userVerification: o.userVerification,
+        challenge: toBuf(o.challenge), rpId: o.rpId, timeout: o.timeout, userVerification: o.userVerification, hints: ['client-device'],
         allowCredentials: (o.allowCredentials || []).map((a) => ({ ...a, id: toBuf(a.id) })),
       } });
     } catch (e) { if (e && e.name === 'NotAllowedError') throw new Error("No fingerprint was used. If this device isn't added yet, sign in with your password, then add it from your name menu."); throw friendly(e); }
@@ -41,10 +41,13 @@
     try {
       c = await navigator.credentials.create({ publicKey: {
         challenge: toBuf(o.challenge), rp: o.rp, timeout: o.timeout, attestation: o.attestation, pubKeyCredParams: o.pubKeyCredParams,
-        user: { ...o.user, id: toBuf(o.user.id) }, authenticatorSelection: o.authenticatorSelection,
+        user: { ...o.user, id: toBuf(o.user.id) }, authenticatorSelection: { ...o.authenticatorSelection, authenticatorAttachment: 'platform' }, hints: o.hints || ['client-device'],
         excludeCredentials: (o.excludeCredentials || []).map((a) => ({ ...a, id: toBuf(a.id) })),
       } });
-    } catch (e) { throw friendly(e); }
+    } catch (e) {
+      if (e && (e.name === 'NotSupportedError' || e.name === 'NotAllowedError')) throw new Error("This phone couldn't save a fingerprint login. Make sure it has a fingerprint and screen lock set up, and (on Android) Google Password Manager is on: Settings → search \"Passkeys\". Then try again.");
+      throw friendly(e);
+    }
     if (!c) throw new Error('Cancelled. Try again when you are ready.');
     return post({ action: 'reg-verify', ticket, response: {
       id: c.id, rawId: toB64u(c.rawId), type: c.type, clientExtensionResults: c.getClientExtensionResults ? c.getClientExtensionResults() : {},
