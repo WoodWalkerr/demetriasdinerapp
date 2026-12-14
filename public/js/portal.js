@@ -42,16 +42,12 @@
     if (!$('#lUser').value.trim() || !$('#lPw').value) { n.textContent = 'Enter your username and password.'; n.classList.add('err'); return; }
     $('#lGo').disabled = true;
     try {
-      const w = await api('/api/staff/login', { method: 'POST', body: { username: $('#lUser').value, password: $('#lPw').value, code: $('#lCode').value.trim() } });
-      if (w.need2fa) { $('#lCodeBox').hidden = false; $('#lCode').focus(); n.textContent = 'Now type the 6-digit code from your authenticator app.'; }
-      else { me = w.user; $('#lPw').value = ''; $('#lCode').value = ''; $('#lCodeBox').hidden = true; afterSignIn(); if (!me.mustChangePassword) setTimeout(() => window.DDPasskey?.offer(), 900); }
+      const w = await api('/api/staff/login', { method: 'POST', body: { username: $('#lUser').value, password: $('#lPw').value } });
+      me = w.user; $('#lPw').value = ''; afterSignIn();
     }
     catch (err) { n.textContent = err.message; n.classList.add('err'); }
     $('#lGo').disabled = false;
   });
-  if (window.DDPasskey?.supported()) DDPasskey.setupLogin($('#lPk'), $('#loginForm'),
-    async () => { $('#lNote').textContent = ''; const w = await api('/api/staff/login'); if (w.signedIn) { me = w.user; afterSignIn(); } },
-    (err) => { const n = $('#lNote'); n.textContent = err.message; n.classList.add('err'); });
   function afterSignIn() {
     $('#ptUserBar').hidden = false; $('#ptStaffLink').hidden = !(me.perms || []).length;
     if (me.mustChangePassword) return showPw(true);
