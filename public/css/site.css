@@ -2213,3 +2213,16 @@ header .xmas-lights .b3{background:#1E88E5;box-shadow:0 0 10px 2px rgba(30,136,2
 .o-lock:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 #dFoot .o-lock{height:40px}
 .add.locked,.btn.locked{opacity:1;cursor:not-allowed;background:color-mix(in srgb,var(--danger) 10%,var(--card));color:var(--danger);border:1px dashed color-mix(in srgb,var(--danger) 45%,transparent)}
+
+/* POS: pay later */
+.pay-later small{display:block;font-weight:400;font-size:12.5px}
+.pay-later:has(input:checked){color:var(--amber);font-weight:600}
+
+/* POS: salary deduction (SD) + payroll list */
+.pay-sd small{display:block;font-weight:400;font-size:12.5px}
+.pay-sd:has(input:checked){color:var(--matcha);font-weight:600}
+.py-sd-list{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.py-sd-list li{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;padding:6px 0;border-top:1px dashed var(--line)}
+.py-sd-list li span{min-width:0}
+.py-sd-list small{display:block;overflow-wrap:anywhere}
+.py-sd-list li>b{white-space:nowrap}

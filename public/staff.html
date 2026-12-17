@@ -166,6 +166,9 @@
         </div>
         <dl class="pt-sum" id="posSum"></dl>
         <div id="posPay"></div>
+        <label class="switchrow pay-later" for="posLater"><input type="checkbox" class="toggle" id="posLater"> <span>⏳ Pay later<small class="muted">The customer pays when they get the order</small></span></label>
+        <label class="switchrow pay-sd" for="posSd"><input type="checkbox" class="toggle" id="posSd"> <span>🧾 SD · salary deduction<small class="muted">An employee's order, taken from their next payroll</small></span></label>
+        <div class="field" id="posSdBox" hidden><label for="posSdWho">Charge to</label><select id="posSdWho"><option value="">Choose the employee…</option></select></div>
         <label class="switchrow" for="posBoard"><input type="checkbox" class="toggle" id="posBoard" checked> Send to kitchen board</label>
         <button class="btn charge" type="submit" id="posCharge" disabled>Charge</button>
         <p class="note" id="posNote" role="status"></p>

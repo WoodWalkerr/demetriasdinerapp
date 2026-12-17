@@ -10,7 +10,7 @@
   const fmtDT = (v) => (v ? new Date(v).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '—');
   const rel = (v) => { const m = Math.round((new Date(v) - Date.now()) / 60000); return m > 0 ? `in ${m} min` : m === 0 ? 'now' : `${-m} min late`; };
   const ls = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
-  const PAY = { cash: 'Cash', gcash: 'GCash', paymaya: 'Maya', card: 'Card', counter: 'Counter', qrph: 'GCash/Maya QR', split: 'Split' };
+  const PAY = { sd: 'Salary deduction', cash: 'Cash', gcash: 'GCash', paymaya: 'Maya', card: 'Card', counter: 'Counter', qrph: 'GCash/Maya QR', split: 'Split' };
   const PAYST = { paid: 'Paid', pending: 'Waiting', unpaid: 'Unpaid', refunded: 'Refunded', expired: 'Expired', failed: 'Failed', voided: 'Voided', awaiting_proof: 'Not paid yet', submitted: 'Check ref', rejected: 'Not received' };
   const STATUS = { new: 'New', making: 'Making', ready: 'Ready', delivering: 'Out for delivery', done: 'Done', cancelled: 'Cancelled' };
   let CAT = {}; // category names come from the server (lib/menu.js)
@@ -145,7 +145,7 @@
     if (st === 'both' || st === 'voice' || st === 'meow') setTimeout(() => speak(text), st === 'voice' ? 0 : cat ? (high ? 550 : 1500) : 450);
   };
   const payBadge = (o) => {
-    const parts = (o.payments || []).length > 1 ? o.payments.map(p => PAY[p.method] || p.method).join(' + ') : o.paymentMethod === 'qrph' && o.qrWallet ? `${o.qrWallet === 'maya' ? 'Maya' : 'GCash'} QR` : PAY[o.paymentMethod] || o.paymentMethod;
+    const parts = o.paymentMethod === 'sd' ? `SD · ${o.payments?.[0]?.ref || 'employee'}` : o.source === 'pos' && o.paymentMethod === 'counter' && o.paymentStatus !== 'paid' ? 'Pay later' : (o.payments || []).length > 1 ? o.payments.map(p => PAY[p.method] || p.method).join(' + ') : o.paymentMethod === 'qrph' && o.qrWallet ? `${o.qrWallet === 'maya' ? 'Maya' : 'GCash'} QR` : PAY[o.paymentMethod] || o.paymentMethod;
     return `<span class="pay-badge">${o.source === 'pos' ? 'POS · ' : ''}${esc(parts)} <span class="pill ${o.paymentStatus}">${PAYST[o.paymentStatus] || o.paymentStatus}</span></span>`;
   };
   const promoTag = (i) => (i.promo ? `<small class="promo-t">${esc(i.promo.name)} −${money(i.promo.offCents)}${i.qty > 1 ? ' each' : ''}</small>` : '');
@@ -750,6 +750,7 @@
         ${box('add', 'Additions', 'Allowance, bonus, holiday pay… each with a description.')}
         ${box('deduct', 'Deductions', 'SSS, PhilHealth, Pag-IBIG, cash advance… each with a description.')}
         ${box('damage', 'Damages', 'Broken or damaged items: write what happened and the amount.')}
+        ${(c.sd || []).length ? `<div class="py-box py-sd"><div class="py-box-h"><h4>🧾 Salary deductions (SD)</h4><b>−${peso(c.sdCents)}</b></div><p class="hint">Their own orders charged on the POS this period. Added automatically; void the sale to remove one.</p><ul class="py-sd-list">${c.sd.map(s => `<li><span><b>${esc(new Date(s.date + 'T00:00:00').toLocaleDateString('en-PH', { weekday: 'short', month: 'short', day: 'numeric' }))}</b> · #${esc(s.code)}<small class="muted">${esc(s.what)}</small></span><b>−${peso(s.cents)}</b></li>`).join('')}</ul></div>` : ''}
       </div>
       <div class="field"><label>Note (shows on the payslip)</label><input data-pyf="note" maxlength="200" value="${esc(c.note)}" ${dis}></div>
       <div class="py-net"><span>Gross ${peso(c.grossCents)} − deductions ${peso(c.totalDeductCents)} =</span> <b>Net ${peso(c.netCents)}</b></div>
@@ -1469,14 +1470,32 @@
       : d === 'custom' ? (!t.disc ? 'Enter the discount amount.' : $('#posCustWhy').value.trim().length < 3 ? 'Write the reason for the discount.' : '') : '';
     const btn = $('#posCharge');
     const free = ticketLines.length && t.total === 0; // 100% off: nothing to pay
-    btn.disabled = !ticketLines.length || posBusy || !me.shift || needId || !!discWhy || (!!v.error && !free);
-    btn.textContent = posBusy ? 'Saving…' : free ? 'Save · ₱0 (nothing to pay)' : ticketLines.length ? `Charge ${money(t.total)} · ${PAY[v.method]}` : 'Charge';
-    $('#posNote').textContent = !me.shift ? 'Open your shift to take payments.' : needId ? 'Enter the ID number for this discount.' : ticketLines.length && discWhy ? discWhy : ticketLines.length && v.error && !free ? v.error : '';
+    const later = $('#posLater').checked && !free; // pay later: no payment now, collected on the board
+    const sdOn = $('#posSd').checked && !free, sdWho = $('#posSdWho').value, sdName = sdOn && sdWho ? $('#posSdWho').selectedOptions[0].textContent : '';
+    $('#posSdBox').hidden = !sdOn;
+    $('#posPay').hidden = later || sdOn;
+    if (later) { $('#posBoard').checked = true; $('#posBoard').disabled = true; } else $('#posBoard').disabled = false;
+    btn.disabled = !ticketLines.length || posBusy || !me.shift || needId || !!discWhy || (sdOn && !sdWho) || (!!v.error && !free && !later && !sdOn);
+    btn.textContent = posBusy ? 'Saving…' : free ? 'Save · ₱0 (nothing to pay)' : sdOn && ticketLines.length ? `Save · ${money(t.total)} SD${sdName ? ' · ' + sdName : ''}` : later && ticketLines.length ? `Save · ${money(t.total)} to pay later` : ticketLines.length ? `Charge ${money(t.total)} · ${PAY[v.method]}` : 'Charge';
+    $('#posNote').textContent = !me.shift ? 'Open your shift to take payments.' : needId ? 'Enter the ID number for this discount.' : ticketLines.length && discWhy ? discWhy : sdOn && !sdWho && ticketLines.length ? 'Choose the employee to charge.' : sdOn && ticketLines.length ? `${money(t.total)} goes to ${sdName}'s deductions on this payroll.` : later && ticketLines.length ? 'Goes on the board as unpaid. Collect it with "Picked up · collect" when they pay.' : ticketLines.length && v.error && !free ? v.error : '';
   }
   $('#posLines').addEventListener('click', e => { const b = e.target.closest('[data-tq]'); if (!b) return; const l = ticketLines[+b.dataset.tq]; l.qty += +b.dataset.d; if (l.qty <= 0) ticketLines.splice(+b.dataset.tq, 1); renderTicket(); });
   $('#posDisc').addEventListener('change', renderTicket);
   ['#posCustKind', '#posCustVal'].forEach(id => $(id).addEventListener('input', renderTicket));
   $('#posCustWhy').addEventListener('input', updateCharge);
+  $('#posLater').addEventListener('change', () => { if ($('#posLater').checked) $('#posSd').checked = false; updateCharge(); });
+  let sdPeople = null;
+  $('#posSd').addEventListener('change', async () => {
+    if ($('#posSd').checked) $('#posLater').checked = false;
+    updateCharge();
+    if ($('#posSd').checked && !sdPeople) {
+      try { sdPeople = (await api('/api/staff/pos')).people; } catch (err) { fail(err); sdPeople = null; return; }
+      const cur = $('#posSdWho').value;
+      $('#posSdWho').innerHTML = '<option value="">Choose the employee…</option>' + sdPeople.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
+      $('#posSdWho').value = cur; updateCharge();
+    }
+  });
+  $('#posSdWho').addEventListener('change', updateCharge);
   $('#posCode').addEventListener('input', () => { if (posCode) { posCode = null; renderTicket(); } });
   const checkPosCode = async () => {
     const c = $('#posCode').value.trim(); if (!c) return $('#posCode').focus();
@@ -1511,11 +1530,13 @@
   setInterval(() => { if (!$('#view-pos').hidden && $('#posDisc').value === 'code') loadPosCodes(true); }, 60000);
   $('#posCode').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); checkPosCode(); } });
   $('#posDiscId').addEventListener('input', updateCharge);
-  const resetTicket = () => { ticketLines = []; posCode = null; posStamp = { card: null, redeem: false }; $('#posStampInfo').hidden = true; $('#posForm').reset(); $('#posBoard').checked = true; posPay.reset(); renderTicket(); };
+  const resetTicket = () => { ticketLines = []; posCode = null; posStamp = { card: null, redeem: false }; $('#posStampInfo').hidden = true; $('#posForm').reset(); $('#posBoard').checked = true; $('#posBoard').disabled = false; $('#posPay').hidden = false; $('#posSdBox').hidden = true; posPay.reset(); renderTicket(); };
   $('#posClear').onclick = resetTicket;
   $('#posForm').addEventListener('submit', async e => {
     e.preventDefault(); if (posBusy || !ticketLines.length) return;
-    const free = posTotals().total === 0, v = free ? { payments: [], tenderedCents: null } : posPay.value(); if (v.error) return;
+    const free = posTotals().total === 0, later = $('#posLater').checked && !free, sdWho = !free && $('#posSd').checked ? $('#posSdWho').value : '';
+    if (!free && $('#posSd').checked && !sdWho) return;
+    const v = free || later || sdWho ? { payments: [], tenderedCents: null } : posPay.value(); if (v.error) return;
     posBusy = true; updateCharge();
     try {
       const o = await api('/api/staff/pos', { method: 'POST', body: {
@@ -1524,11 +1545,12 @@
         note: $('#posOrderNote').value,
         loyaltyPhone: posStamp.card ? posStamp.card.phone : undefined, loyaltyRedeem: !!(posStamp.redeem && posStamp.card?.ready),
         name: $('#posName').value, orderType: $('#posType').value, payments: v.payments, tenderedCents: v.tenderedCents,
-        discount: $('#posDisc').value || undefined, discountId: $('#posDiscId').value, sendToBoard: $('#posBoard').checked,
+        discount: $('#posDisc').value || undefined, discountId: $('#posDiscId').value, sendToBoard: later || $('#posBoard').checked, ...(later ? { payLater: true } : {}), ...(sdWho ? { sdUserId: sdWho } : {}),
         promoCode: posCode?.code, customKind: $('#posCustKind').value, customValue: $('#posCustVal').value, discountReason: $('#posCustWhy').value,
       } });
-      cache.set(o.id, o); posBusy = false; resetTicket(); showReceipt(o); refreshBoard(); loadCatalog();
-      if (P && P.settings.autoPos !== 'off') autoPrint(o, P.settings.autoPos === 'both' ? 'both' : 'receipt');
+      cache.set(o.id, o); posBusy = false; resetTicket(); refreshBoard(); loadCatalog();
+      if (o.paymentStatus !== 'paid') { toast(`#${o.code} saved · ${money(o.totalCents)} to collect later`); if (P && P.settings.autoPos === 'both') autoPrint(o, 'ticket'); }
+      else { showReceipt(o); if (P && P.settings.autoPos !== 'off') autoPrint(o, P.settings.autoPos === 'both' ? 'both' : 'receipt'); }
     } catch (err) { posBusy = false; updateCharge(); fail(err); $('#posNote').textContent = err.message; if (err.status === 409) { refreshMe(); loadCatalog(); } }
   });
   function showReceipt(o) {

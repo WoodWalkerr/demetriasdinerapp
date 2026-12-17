@@ -38,7 +38,7 @@ const ROUTES = {
   orders:   [['GET', 'PATCH'], orders],
   payment:  [['POST'], payment],
   messages: [['GET', 'POST'], messages],
-  pos:      [['POST'], pos],
+  pos:      [['GET', 'POST'], pos],
   products: [['GET', 'POST', 'PUT', 'DELETE'], products],
   stock:    [['POST'], stock],
   addons:   [['POST', 'PUT', 'DELETE'], addons],
