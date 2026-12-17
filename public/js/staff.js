@@ -953,6 +953,9 @@
   };
   const needsCheck = (o) => o.paymentMethod === 'qrph' && o.paymentStatus === 'submitted';
   const needsPay = (o, next) => next === 'done' && o.paymentMethod === 'counter' && o.paymentStatus !== 'paid';
+  // payment lock: one switch per order, for orders still waiting to be paid (counter / cash on delivery, GCash / Maya QR)
+  const lockable = (o) => o.status !== 'cancelled' && o.paymentStatus !== 'paid' && ['counter', 'qrph'].includes(o.paymentMethod);
+  const lockSwitch = (o) => lockable(o) ? `<button type="button" class="o-lock ${o.payLocked ? 'on' : ''}" data-lock="${esc(o.id)}" role="switch" aria-checked="${o.payLocked ? 'true' : 'false'}" title="${o.payLocked ? 'Payment locked. Tap to unlock' : 'Lock payment for this order'}" ${busy.has(o.id) ? 'disabled' : ''}><span aria-hidden="true">${o.payLocked ? '🔒' : '🔓'}</span><span class="ol-t">${o.payLocked ? 'Locked' : 'Lock'}</span><i aria-hidden="true"></i></button>` : '';
   function renderBoard() {
     if (!board) return;
     const n = board.open.length, t = board.today;
@@ -986,23 +989,36 @@
       ${o.note ? `<div class="nt">“${esc(o.note)}”</div>` : ''}
       ${o.unread || o.lastMessage ? `<button type="button" class="msg-chip ${o.unread ? 'new' : ''}" data-chat="${esc(o.id)}">💬 ${o.unread ? `${o.unread} new · ` : ''}${esc(o.lastMessage || '')}</button>` : ''}
       <div class="t-top"><span>${payBadge(o)}</span><span>${money(o.totalCents)}</span></div>
+      ${lockSwitch(o) ? `<div class="o-lock-row">${lockSwitch(o)}${o.payLocked ? '<small>Payment can\'t be taken until unlocked</small>' : ''}</div>` : ''}
       ${needsCheck(o) ? `<div class="ref-box">Check your GCash for <b>${money(o.totalCents)}</b>, ref <b>${esc(o.reference)}</b></div>` : ''}
       <div class="t-actions">
         ${needsCheck(o)
-          ? `<button class="add" type="button" data-pay="verify" data-id="${esc(o.id)}" ${busy.has(o.id) ? 'disabled' : ''}>Payment received</button>
-             <button class="add ghost" type="button" data-pay="reject" data-id="${esc(o.id)}" ${busy.has(o.id) ? 'disabled' : ''}>Not received</button>`
-          : nx ? `<button class="add" type="button" data-st="${nx[0]}" data-id="${esc(o.id)}" ${busy.has(o.id) ? 'disabled' : ''}>${needsPay(o, nx[0]) ? `${nx[1]} · collect ${money(o.totalCents)}` : nx[1]}</button>` : ''}
+          ? (o.payLocked ? '<button class="add locked" type="button" disabled>🔒 Payment locked</button>'
+            : `<button class="add" type="button" data-pay="verify" data-id="${esc(o.id)}" ${busy.has(o.id) ? 'disabled' : ''}>Payment received</button>
+             <button class="add ghost" type="button" data-pay="reject" data-id="${esc(o.id)}" ${busy.has(o.id) ? 'disabled' : ''}>Not received</button>`)
+          : nx ? (needsPay(o, nx[0]) && o.payLocked ? `<button class="add locked" type="button" disabled>🔒 Collect ${money(o.totalCents)} locked</button>`
+            : `<button class="add" type="button" data-st="${nx[0]}" data-id="${esc(o.id)}" ${busy.has(o.id) ? 'disabled' : ''}>${needsPay(o, nx[0]) ? `${nx[1]} · collect ${money(o.totalCents)}` : nx[1]}</button>`) : ''}
         <button class="add ghost" type="button" data-open="${esc(o.id)}">Details</button>
       </div>
     </div>`;
   };
   document.addEventListener('click', (e) => {
+    const l = e.target.closest('[data-lock]'); if (l) return togglePayLock(l.dataset.lock);
     const p = e.target.closest('[data-pay]'); if (p && p.dataset.id) return payAction(p.dataset.id, p.dataset.pay);
     const s = e.target.closest('[data-st]'); if (s) return setStatus(s.dataset.id, s.dataset.st);
     const c = e.target.closest('[data-chat]'); if (c) return openChat(c.dataset.chat);
     const d = e.target.closest('[data-open]'); if (d) return openDetail(d.dataset.open);
   });
 
+  async function togglePayLock(id) {
+    const o = cache.get(id); if (!o || busy.has(id)) return;
+    const lock = !o.payLocked;
+    if (!lock && !confirm(`Unlock payment for #${o.code}?\nStaff will be able to collect ${money(o.totalCents)} or mark it as received.`)) return;
+    busy.add(id); renderBoard(); renderDetail();
+    try { const x = await api('/api/staff/orders', { method: 'PATCH', body: { id, payLock: lock } }); cache.set(x.id, x); toast(lock ? `🔒 #${x.code}: payment locked` : `🔓 #${x.code}: payment unlocked`); }
+    catch (err) { fail(err); }
+    busy.delete(id); renderBoard(); renderDetail(); refreshBoard();
+  }
   async function setStatus(id, status, reason) {
     const o = cache.get(id);
     if (o && needsPay(o, status)) return openPay(o);
@@ -1016,6 +1032,7 @@
     if (!$('#view-orders').hidden) loadHistory(true);
   }
   async function payAction(id, action) {
+    if (action !== 'check' && cache.get(id)?.payLocked) return toast('🔒 This payment is locked. Unlock it on the order first.');
     busy.add(id); renderBoard(); renderDetail();
     try {
       const o = await api('/api/staff/payment', { method: 'POST', body: { id, action } });
@@ -1094,6 +1111,7 @@
   let payOrder = null;
   const payBox = payPanel($('#payPanel'), () => payOrder?.totalCents || 0, () => {});
   function openPay(o) {
+    if (o.payLocked) return toast('🔒 This payment is locked. Unlock it on the order first.');
     if (!me.shift) { toast('Open your shift first (Shift tab).'); location.hash = '#shift'; return; }
     payOrder = o; payBox.reset();
     $('#payCode').textContent = `#${o.code} · ${o.name}`; $('#payTotal').textContent = money(o.totalCents);
@@ -1181,11 +1199,14 @@
     $('#dTicket').onclick = () => btPrint(o, 'ticket');
     const acts = [], nx = NEXT(o);
     const onBoard = qr ? o.paymentStatus === 'paid' : !online || ['paid', 'refunded'].includes(o.paymentStatus);
-    if (qr && o.paymentStatus === 'submitted' && o.status !== 'cancelled') {
+    if (lockable(o)) acts.push(lockSwitch(o));
+    if (qr && o.paymentStatus === 'submitted' && o.status !== 'cancelled' && o.payLocked) acts.push('<button class="btn locked" type="button" disabled>🔒 Payment locked</button>');
+    else if (qr && o.paymentStatus === 'submitted' && o.status !== 'cancelled') {
       acts.push(`<button class="btn" type="button" data-act="pay:verify" ${b ? 'disabled' : ''}>Payment received</button>`);
       acts.push(`<button class="btn danger" type="button" data-act="pay:reject" ${b ? 'disabled' : ''}>Not received</button>`);
     }
-    if (nx && onBoard) acts.push(`<button class="btn" type="button" data-act="st:${nx[0]}" ${b ? 'disabled' : ''}>${needsPay(o, nx[0]) ? `${nx[1]} · collect payment` : nx[1]}</button>`);
+    if (nx && onBoard && needsPay(o, nx[0]) && o.payLocked) acts.push('<button class="btn locked" type="button" disabled>🔒 Collecting payment is locked</button>');
+    else if (nx && onBoard) acts.push(`<button class="btn" type="button" data-act="st:${nx[0]}" ${b ? 'disabled' : ''}>${needsPay(o, nx[0]) ? `${nx[1]} · collect payment` : nx[1]}</button>`);
     if (online && ['pending', 'expired', 'failed'].includes(o.paymentStatus)) acts.push(`<button class="btn ghost" type="button" data-act="pay:check" ${b ? 'disabled' : ''}>Check payment with PayMongo</button>`);
     const finishedVoid = o.status === 'done' && o.paymentStatus === 'paid' && can('void'); // void / refund after the sale
     if (finishedVoid || (['new', 'making', 'ready', 'delivering'].includes(o.status) && (o.paymentStatus !== 'paid' || can('void')))) {
