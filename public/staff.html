@@ -1185,6 +1185,26 @@
   </div>
 </dialog>
 
+<dialog id="mvDlg" aria-labelledby="mvTitle">
+  <div class="dlg">
+    <div class="qr-head"><h3 id="mvTitle">Fix cash in / out</h3><button class="x" type="button" id="mvX" aria-label="Close">×</button></div>
+    <form class="cash-form" id="mvForm">
+      <p class="hint" id="mvWho"></p>
+      <div class="seg2" role="group" aria-label="Type">
+        <input type="radio" name="mvkind" id="mvk-in" value="in"><label for="mvk-in">Cash in</label>
+        <input type="radio" name="mvkind" id="mvk-out" value="out"><label for="mvk-out">Cash out</label>
+      </div>
+      <div class="row2">
+        <div class="field"><label for="mvAmt">Amount (₱)</label><input id="mvAmt" type="number" inputmode="decimal" min="0.01" step="0.01" required></div>
+        <div class="field"><label for="mvCat">Category</label><select id="mvCat"></select></div>
+      </div>
+      <div class="field"><label for="mvNote">Note</label><input id="mvNote" maxlength="200"></div>
+      <p class="hint">Changes are saved in the Activity log with the old amount.</p>
+      <div class="dlg-foot mv-foot"><button class="btn danger ghost" type="button" id="mvDel">🗑 Delete</button><button class="btn" type="submit">Save changes</button></div>
+    </form>
+  </div>
+</dialog>
+
 <dialog id="finDlg" aria-label="Liquidation report">
   <div class="dlg">
     <div class="receipt wide" id="finReport"></div>

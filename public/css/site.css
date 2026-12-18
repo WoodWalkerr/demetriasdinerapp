@@ -647,6 +647,12 @@ h1,h2,h3{letter-spacing:-.01em}
 .move b{font-family:var(--mono)}
 .move.in b{color:var(--matcha)}.move.out b{color:var(--danger)}
 .move small{grid-column:2;color:var(--muted)}
+.move{grid-template-columns:auto 1fr auto}.move small{grid-column:2/4}
+.move .mv-edit{grid-row:1;grid-column:3;align-self:start;white-space:nowrap}
+.sd-moves{display:grid;gap:6px;margin-top:12px}
+.sd-moves h4{margin:0 0 2px;font-size:14px}
+#mvDlg .dlg{max-width:420px;width:calc(100vw - 32px)}
+#mvDlg .mv-foot{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:6px}
 .close-box{margin-top:16px}
 .shift-form{display:flex;gap:10px;align-items:end;flex-wrap:wrap}
 .shift-form .field{min-width:160px}

@@ -1682,10 +1682,42 @@
     $('#shiftMethods').innerHTML = [['Opening cash', cur.openingCents], ['Cash sales', s.byMethod.cash], ['GCash', s.byMethod.gcash], ['Maya', s.byMethod.paymaya], ...(s.byMethod.card ? [['Card', s.byMethod.card]] : []), ['GCash/Maya QR (online)', s.byMethod.qrph], ['Delivery fees', s.deliveryCents], ['Voided / refunded', s.voids.cents]]
       .map(([k, v]) => `<dt>${k}</dt><dd>${money(v)}</dd>`).join('') + `<dt>Opened</dt><dd>${fmtDT(cur.openedAt)}</dd>`;
     $('#cCat').innerHTML = (shiftData.cashCategories[$('input[name=ckind]:checked').value] || []).map(c => `<option>${esc(c)}</option>`).join('');
-    $('#moves').innerHTML = cur.moves.length ? cur.moves.slice().reverse().map(m => `<div class="move ${m.kind}"><b>${m.kind === 'in' ? '+' : '−'}${money(m.cents)}</b><span>${esc(m.category)}${m.note ? ' · ' + esc(m.note) : ''}</span><small>${fmtTime(m.at)} · ${esc(m.staffName || '')}</small></div>`).join('') : '<p class="hint">No cash in or out yet.</p>';
+    $('#moves').innerHTML = cur.moves.length ? cur.moves.slice().reverse().map(m => moveRow(m, cur)).join('') : '<p class="hint">No cash in or out yet.</p>';
     $('#expCash').textContent = money(cur.expectedCashCents);
     showOverShort();
   }
+  // cash in/out: fix or delete while the shift is open (your own entries; admins any)
+  const canFixMove = (m, sh) => !sh.closedAt && can('cash') && (me.user.role === 'admin' || m.userId === me.user.id);
+  const moveRow = (m, sh) => `<div class="move ${m.kind}"><b>${m.kind === 'in' ? '+' : '−'}${money(m.cents)}</b><span>${esc(m.category)}${m.note ? ' · ' + esc(m.note) : ''}</span>${canFixMove(m, sh) ? `<button class="linkbtn mv-edit" type="button" data-mv="${esc(m.id)}">✎ Fix</button>` : ''}<small>${fmtTime(m.at)} · ${esc(m.staffName || '')}</small></div>`;
+  let mvCur = null, mvAfter = null;
+  const mvCats = (kind, keep) => { const list = [...(shiftData?.cashCategories?.[kind] || [])]; if (keep && !list.includes(keep)) list.unshift(keep); $('#mvCat').innerHTML = list.map(c => `<option${c === keep ? ' selected' : ''}>${esc(c)}</option>`).join(''); };
+  function openMove(id, sh, after) {
+    const m = sh.moves.find(x => x.id === id); if (!m) return;
+    mvCur = m; mvAfter = after;
+    $(`#mvk-${m.kind}`).checked = true; mvCats(m.kind, m.category);
+    $('#mvAmt').value = (m.cents / 100).toFixed(2); $('#mvNote').value = m.note || '';
+    $('#mvWho').textContent = `${m.kind === 'in' ? 'Cash in' : 'Cash out'} by ${m.staffName || 'staff'} at ${fmtTime(m.at)}`;
+    $('#mvDlg').showModal(); $('#mvAmt').focus();
+  }
+  $$('input[name=mvkind]').forEach(i => i.addEventListener('change', () => mvCats(i.value)));
+  $('#mvX').onclick = () => $('#mvDlg').close();
+  async function mvSend(bodyObj, msg) {
+    try { const s = await api('/api/staff/cash', { method: 'POST', body: { id: mvCur.id, ...bodyObj } }); $('#mvDlg').close(); toast(msg); loadShift(); mvAfter?.(s); }
+    catch (err) { fail(err); }
+  }
+  $('#mvForm').addEventListener('submit', e => {
+    e.preventDefault(); const c = toCents($('#mvAmt').value); if (!c || c <= 0) return toast('Enter an amount.');
+    const kind = $('input[name=mvkind]:checked').value;
+    mvSend({ action: 'edit', kind, cents: c, category: $('#mvCat').value, note: $('#mvNote').value }, `Saved: ${kind === 'in' ? 'cash in' : 'cash out'} ${money(c)}`);
+  });
+  $('#mvDel').onclick = () => {
+    const m = mvCur; if (!m) return;
+    const reason = prompt(`Delete ${m.kind === 'in' ? 'cash in' : 'cash out'} of ${money(m.cents)} (${m.category})?\n\nWhy? (e.g. typed twice, wrong amount)`);
+    if (reason == null) return;
+    if (reason.trim().length < 3) return toast('Write a short reason to delete it.');
+    mvSend({ action: 'delete', reason: reason.trim() }, `Deleted ${m.kind === 'in' ? 'cash in' : 'cash out'} of ${money(m.cents)}`);
+  };
+  $('#moves').addEventListener('click', e => { const b = e.target.closest('[data-mv]'); if (b && shiftData?.current) openMove(b.dataset.mv, shiftData.current); });
   const showOverShort = () => {
     const c = toCents($('#countCash').value), exp = shiftData?.current?.expectedCashCents;
     const el = $('#overShort');
@@ -2242,8 +2274,10 @@
       <hr>${row('Opening cash', money(s.openingCents))}${row('+ Cash sales', money(st.byMethod.cash))}${row('+ Cash in (pay in)', money(s.cashInCents))}${row('− Cash out (pay out)', money(s.cashOutCents))}${row('Expected cash', money(s.expectedCashCents), 'tot')}
       ${s.countedCents != null ? row('Counted cash', money(s.countedCents)) + row(s.overShortCents < 0 ? 'SHORT' : s.overShortCents > 0 ? 'OVER' : 'Balanced', money(Math.abs(s.overShortCents)), 'tot') : ''}
       ${s.moves?.length ? '<hr>' + s.moves.map(m => row(`${m.kind === 'in' ? 'In' : 'Out'} · ${esc(m.category)}${m.note ? ' · ' + esc(m.note) : ''}`, (m.kind === 'in' ? '+' : '−') + money(m.cents))).join('') : ''}
-      ${s.note ? `<hr><p>Note: ${esc(s.note)}</p>` : ''}`;
-    $('#shiftDlg').showModal();
+      ${s.note ? `<hr><p>Note: ${esc(s.note)}</p>` : ''}
+      ${s.moves?.some(m => canFixMove(m, s)) ? `<div class="sd-moves moves no-print" id="sdMoves"><h4>Fix cash in / out</h4>${s.moves.slice().reverse().map(m => moveRow(m, s)).join('')}</div>` : ''}`;
+    const sm = $('#sdMoves'); if (sm) sm.onclick = e => { const b = e.target.closest('[data-mv]'); if (b) openMove(b.dataset.mv, s, showShiftReport); };
+    if (!$('#shiftDlg').open) $('#shiftDlg').showModal();
   }
   $('#sdClose').onclick = () => $('#shiftDlg').close();
   $('#sdPrint').onclick = () => printDialog($('#shiftDlg'));
@@ -3306,7 +3340,7 @@
     'product.price': 'Changed price / cost', 'product.edit': 'Edited product', 'product.add': 'Added product', 'product.delete': 'Deleted product', 'product.photo': 'Product photo',
     'addon.price': 'Changed add-on price', 'addon.edit': 'Edited add-on', 'addon.add': 'Added add-on', 'addon.delete': 'Deleted add-on',
     'order.cancel': 'Cancelled order', 'order.void': 'Voided paid order', 'order.refund': 'Refunded order', 'payment.confirm': 'Confirmed GCash/Maya payment', 'payment.reject': 'Rejected payment',
-    'pos.discount': 'Gave a discount', 'cash.in': 'Cash in', 'cash.out': 'Cash out', 'shift.open': 'Opened shift', 'shift.close': 'Closed shift',
+    'pos.discount': 'Gave a discount', 'cash.in': 'Cash in', 'cash.out': 'Cash out', 'shift.open': 'Opened shift', 'shift.close': 'Closed shift', 'shift.reopen': 'Reopened a shift', 'cash.edit': 'Edited cash in/out', 'cash.delete': 'Deleted cash in/out',
     'expense.add': 'Added expense', 'expense.delete': 'Deleted expense', stock: 'Changed stock',
     'settings.ordering': 'Online ordering / payments', 'settings.qr': 'GCash QR', 'settings.delivery': 'Delivery settings', 'settings.hours': 'Opening hours', 'settings.promos': 'Happy hour & promos', 'settings.summary': 'Summary email',
     'report.export': 'Downloaded a report', 'salesreport.open': 'Started a shift sales report', 'salesreport.submit': 'Submitted a shift sales report', 'salesreport.review': 'Reviewed a shift sales report', 'salesreport.reopen': 'Reopened a shift sales report', 'supply.add': 'Added a supply', 'supply.edit': 'Changed a supply', 'supply.move': 'Supply stock', 'settings.loyalty': 'Stamp card settings', 'settings.upsell': 'Cart suggestions', 'loyalty.adjust': 'Changed stamps by hand', 'loyalty.attach': 'Added a stamp to an order', 'attendance.settings': 'Attendance rules', 'attendance.schedule': 'Employee schedule', 'attendance.edit': 'Fixed attendance', 'attendance.delete': 'Deleted attendance', 'dtr.export': 'Downloaded DTR', 'schedule.add': 'Added a schedule', 'schedule.edit': 'Edited a schedule', 'schedule.delete': 'Deleted a schedule', 'schedule.default': 'Changed the default schedule', 'schedule.assign': 'Assigned a schedule', 'schedule.day': 'Changed one day\'s schedule', 'payroll.rate': 'Changed a salary rate', 'payroll.edit': 'Edited payroll', 'payroll.finalize': 'Finalized payroll', 'payroll.reopen': 'Reopened payroll', 'payroll.export': 'Downloaded payroll', 'settings.newsletter': 'Newsletter settings', 'news.export': 'Exported the newsletter list', 'news.remove': 'Removed a newsletter subscriber',
@@ -3314,12 +3348,15 @@
     'code.add': 'Created promo code', 'code.edit': 'Changed promo code', 'code.delete': 'Deleted promo code',
     'user.add': 'Added staff', 'user.edit': 'Edited staff', 'user.delete': 'Deleted staff', 'user.password': 'Changed own password', login: 'Signed in', 'login.failed': 'Failed sign-in',
   };
-  const WARN = new Set(['order.void', 'order.refund', 'expense.delete', 'product.delete', 'login.failed', 'payment.reject', 'user.delete', 'code.delete']);
+  const WARN = new Set(['cash.delete', 'order.void', 'order.refund', 'expense.delete', 'product.delete', 'login.failed', 'payment.reject', 'user.delete', 'code.delete']);
   const MONEY_KEYS = new Set(['price', 'cost', 'cents', 'totalCents', 'openingCents', 'countedCents', 'expectedCents', 'overShortCents']);
   const LABEL = { delta: 'Stamps',  label: 'Discount', channel: 'Works', maxUses: 'Max uses', startsOn: 'Starts', endsOn: 'Ends', hours: 'Hours', price: 'Price', cost: 'Cost', name: 'Name', cat: 'Category', hot: 'Hot', available: 'Available', low: 'Low-stock alert', grp: 'Applies to', active: 'Active', role: 'Role', username: 'Username', perms: 'Permissions', password: 'Password' };
   const val = (k, v) => (v == null || v === '' ? '—' : MONEY_KEYS.has(k) ? money(v) : k === 'cat' ? CAT[v] || v : k === 'channel' ? CHANNEL[v] || v : typeof v === 'boolean' ? (v ? 'yes' : 'no') : Array.isArray(v) ? v.join(', ') : esc(String(v)));
   function acDetail(e) {
     const d = e.detail || {};
+    const mv = m => m ? `${m.kind === 'in' ? 'In +' : 'Out −'}${money(m.cents)} ${esc(m.category || '')}${m.note ? ' · ' + esc(m.note) : ''}` : '—';
+    if (e.action === 'cash.edit') return `${mv(d.before)} → <b>${mv(d.after)}</b>`;
+    if (e.action === 'cash.delete') return `${mv(d)}${d.reason ? ' · Reason: ' + esc(d.reason) : ''}`;
     if (e.action.startsWith('settings.')) {
       const t = d.to || {};
       if (e.action === 'settings.promos') return (t.promos || []).map(p => `${esc(p.name)} ${p.pct}% ${p.active ? '' : '(off)'}`).join(', ') || 'All promos removed';
