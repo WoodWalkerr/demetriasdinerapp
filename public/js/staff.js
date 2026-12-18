@@ -1674,7 +1674,7 @@
     $('#shiftRows').innerHTML = shiftData.recent.map(s => `<tr><td>${esc(s.staffName)}</td><td class="when">${fmtDT(s.openedAt)}</td><td class="when">${s.closedAt ? fmtDT(s.closedAt) : '<span class="pill making">open</span>'}</td>
       <td class="num">${money(s.openingCents)}</td><td class="num">${s.expectedCents == null ? '—' : money(s.expectedCents)}</td><td class="num">${s.countedCents == null ? '—' : money(s.countedCents)}</td>
       <td class="num ${s.overShortCents < 0 ? 'bad' : s.overShortCents > 0 ? 'ok' : ''}">${s.overShortCents == null ? '—' : (s.overShortCents > 0 ? '+' : '') + money(s.overShortCents)}</td>
-      <td><button class="linkbtn" type="button" data-shift="${esc(s.id)}">Report</button>${!s.closedAt && !s.mine && can('sales') ? ` <button class="linkbtn" type="button" data-force="${esc(s.id)}">Close</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="8" class="hint">No shifts yet.</td></tr>';
+      <td><button class="linkbtn" type="button" data-shift="${esc(s.id)}">Report</button>${!s.closedAt && !s.mine && can('sales') ? ` <button class="linkbtn" type="button" data-force="${esc(s.id)}">Close</button>` : ''}${s.canReopen ? ` <button class="linkbtn" type="button" data-reopen="${esc(s.id)}" data-who="${esc(s.staffName)}">↩ Reopen</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="8" class="hint">No shifts yet.</td></tr>';
     if (!cur) return;
     const s = cur.sales;
     $('#shiftTiles').innerHTML = [[money(s.grossCents), 'Gross'], [money(s.discountCents), 'Discounts'], [money(s.netCents), 'Net sales'], [s.orders, 'Orders'], [money(cur.cashInCents), 'Cash in (pay in)'], [money(cur.cashOutCents), 'Cash out (pay out)'], [money(cur.expectedCashCents), 'Expected cash in drawer']]
@@ -2215,6 +2215,14 @@
 
   $('#shiftRows').addEventListener('click', async e => {
     const r = e.target.closest('[data-shift]'); if (r) { try { showShiftReport(await api(`/api/staff/shift?id=${encodeURIComponent(r.dataset.shift)}`)); } catch (err) { fail(err); } return; }
+    const ro = e.target.closest('[data-reopen]');
+    if (ro) {
+      const why = prompt(`Reopen ${ro.dataset.who}'s shift?\nIts close and cash count are undone, and they can keep selling on it, then close it again.\n\nWhy? (e.g. closed by mistake, wrong count)`);
+      if (why == null) return;
+      if (why.trim().length < 3) { toast('Not reopened: write a short reason.'); return; }
+      try { await api('/api/staff/shift', { method: 'POST', body: { action: 'reopen', shiftId: ro.dataset.reopen, reason: why.trim() } }); toast(`↩ ${ro.dataset.who}'s shift is open again`); await refreshMe(); loadShift(); refreshBoard(); } catch (err) { fail(err); }
+      return;
+    }
     const f = e.target.closest('[data-force]');
     if (f) {
       const counted = toCents($('#countCash').value);
