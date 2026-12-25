@@ -577,7 +577,7 @@
   const scCell = (e, c) => {
     const inner = c.off ? `<span class="sc-off">Day off${c.override ? ' <i title="Changed for this day only">•</i>' : ''}</span>`
       : `<span class="sc-cell" style="--sc:${esc(c.color)}">${esc(c.name)}${c.override ? ' <i title="Changed for this day only">•</i>' : ''}<small>${aT12(c.start)}–${aT12(c.end)}${scMode === 'day' ? ` · ${c.hours}h${c.location ? ' · ' + esc(c.location) : ''}` : ''}</small></span>`;
-    return c.editable && canEdit('attendance') ? `<button type="button" class="sc-pick" data-scday="${esc(e.user.id)}|${c.date}" aria-label="Change ${esc(e.user.name)}'s schedule on ${aDate(c.date)}">${inner}</button>` : `<span class="sc-past" title="${canEdit('attendance') ? 'Locked: too far back, or in a finalized payroll' : 'View only'}">${inner}</span>`;
+    return c.editable && canEdit('attendance') ? `<button type="button" class="sc-pick" data-scday="${esc(e.user.id)}|${c.date}" aria-label="Change ${esc(e.user.name)}'s schedule on ${aDate(c.date)}">${inner}</button>` : `<span class="sc-past" title="${canEdit('attendance') ? "Past days can't be changed" : 'View only'}">${inner}</span>`;
   };
   $('#scPrev').onclick = () => loadSchedules(addDaysStr(scWeek, scMode === 'day' ? -1 : -7));
   $('#scNext').onclick = () => loadSchedules(addDaysStr(scWeek, scMode === 'day' ? 1 : 7));
@@ -597,7 +597,7 @@
         <i></i><span><b>${esc(x.name)}</b><small>${aT12(x.start)} – ${aT12(x.end)} · ${x.requiredHours}h${x.location ? ' · ' + esc(x.location) : ''}</small></span>${cur === x.id ? '<em>✓</em>' : ''}</button>`).join('')
       + `<button type="button" class="sd-opt off ${cur === 'off' ? 'on' : ''}" data-sdpick="off" role="option" aria-selected="${cur === 'off'}"><i></i><span><b>Day off</b><small>No work this day</small></span>${cur === 'off' ? '<em>✓</em>' : ''}</button>`
       + (c.override ? `<button type="button" class="linkbtn sd-reset" data-sdpick="">↺ Back to the usual (${esc(c.usualName)})</button>` : '');
-    $('#sdNote').textContent = c.past ? '⏪ This day already happened. Changing it re-checks their attendance that day (late, hours) against the new shift. No notification is sent.' : ''; $('#sdNote').classList.remove('err'); $('#scDayDlg').showModal();
+    $('#sdNote').textContent = ''; $('#sdNote').classList.remove('err'); $('#scDayDlg').showModal();
   });
   $('#sdOpts').addEventListener('click', async e => {
     const b = e.target.closest('[data-sdpick]'); if (!b || !sdCtx) return;
@@ -606,8 +606,7 @@
     try {
       sc = await api('/api/staff/schedules', { method: 'POST', body: { day: { userId: sdCtx.uid, date: sdCtx.date, scheduleId: pick || null }, week: scWeek, mode: scMode } });
       $('#scDayDlg').close(); renderSchedules();
-      const past = sdCtx.c.past;
-      toast(pick === 'off' ? `Day off set for that day.${past ? '' : ' They\'ve been notified.'}` : pick ? `Shift changed for that day.${past ? ' Attendance re-checked.' : ' They\'ve been notified.'}` : 'Back to the usual schedule');
+      toast(pick === 'off' ? 'Day off set for that day. They\'ve been notified.' : pick ? 'Shift changed for that day. They\'ve been notified.' : 'Back to the usual schedule');
     } catch (err) { $('#sdNote').textContent = err.message; $('#sdNote').classList.add('err'); $$('#sdOpts button').forEach(x => { x.disabled = false; }); }
   });
   $('#sdyClose').onclick = () => $('#scDayDlg').close();
