@@ -169,6 +169,8 @@
   const cache = new Map();
   const remember = (list) => list.forEach(o => cache.set(o.id, o));
   const can = (p) => perms.has(p);
+  let roPerms = new Set();
+  const canEdit = (p) => can(p) && !roPerms.has(p); // view-only areas (Admin role): see, don't change
 
   // ===================================================================== auth
   function showLogin() {
@@ -176,7 +178,7 @@
     $('#app').hidden = true; $('#loginView').hidden = false; setTimeout(() => $('#uname').focus(), 50);
   }
   function setMe(d) {
-    me = d; perms = new Set(d.user.perms);
+    me = d; perms = new Set(d.user.perms); roPerms = new Set(d.user.viewOnly || []);
     applyTheme(d.user.theme || 'auto');
     $('#userName').textContent = d.user.name;
     $('#userRole').textContent = `${d.roles[d.user.role]?.label || d.user.role} · @${d.user.username}`;
@@ -185,10 +187,22 @@
     if (d.user.role === 'admin') loadLetters(true);
     alSince = null; pollAlerts(); clearInterval(alPoll); alPoll = setInterval(() => { if (!document.hidden) pollAlerts(); }, 5000);
     if (can('sales')) { checkSRPending(true); clearInterval(srPoll); srPoll = setInterval(() => { if (!document.hidden) checkSRPending(); }, 60000); }
-    $$('[data-perm-box]').forEach(el => { el.hidden = !can(el.dataset.permBox); });
+    $$('[data-perm-box]').forEach(el => { el.hidden = !can(el.dataset.permBox) || (el.hasAttribute('data-edit') && !canEdit(el.dataset.permBox)); });
+    markViewOnly();
     $$('#sideNav .side-g').forEach(g => { g.hidden = !g.querySelector('a:not([hidden])'); }); // no empty headings
-    $$('[data-perm-opt]').forEach(o => { o.hidden = o.disabled = !can(o.dataset.permOpt); });
+    $$('[data-perm-opt]').forEach(o => { o.hidden = o.disabled = !canEdit(o.dataset.permOpt); });
     updateShiftUi(); pushRefresh();
+  }
+  // a view-only area: a banner at the top, and its edit buttons hidden (the server refuses changes anyway)
+  function markViewOnly() {
+    $$('.tabs a[data-tab][data-perm]').forEach(a => {
+      const v = $('#view-' + a.dataset.tab); if (!v) return;
+      const ro = can(a.dataset.perm) && roPerms.has(a.dataset.perm);
+      v.classList.toggle('is-ro', ro);
+      let bn = v.querySelector(':scope > .wrap > .ro-banner, :scope > .ro-banner');
+      if (ro && !bn) { bn = document.createElement('p'); bn.className = 'ro-banner'; bn.setAttribute('role', 'note'); bn.innerHTML = '👁 <span><b>View only.</b> You can look at everything here, but you can\'t change it. Ask the super admin if you need edit access.</span>'; (v.querySelector(':scope > .wrap') || v).prepend(bn); }
+      if (!ro && bn) bn.remove();
+    });
   }
   function updateShiftUi() {
     const s = me?.shift;
@@ -563,7 +577,7 @@
   const scCell = (e, c) => {
     const inner = c.off ? `<span class="sc-off">Day off${c.override ? ' <i title="Changed for this day only">•</i>' : ''}</span>`
       : `<span class="sc-cell" style="--sc:${esc(c.color)}">${esc(c.name)}${c.override ? ' <i title="Changed for this day only">•</i>' : ''}<small>${aT12(c.start)}–${aT12(c.end)}${scMode === 'day' ? ` · ${c.hours}h${c.location ? ' · ' + esc(c.location) : ''}` : ''}</small></span>`;
-    return c.editable ? `<button type="button" class="sc-pick" data-scday="${esc(e.user.id)}|${c.date}" aria-label="Change ${esc(e.user.name)}'s schedule on ${aDate(c.date)}">${inner}</button>` : `<span class="sc-past" title="Past days can't be changed">${inner}</span>`;
+    return c.editable && canEdit('attendance') ? `<button type="button" class="sc-pick" data-scday="${esc(e.user.id)}|${c.date}" aria-label="Change ${esc(e.user.name)}'s schedule on ${aDate(c.date)}">${inner}</button>` : `<span class="sc-past" title="${canEdit('attendance') ? 'Locked: too far back, or in a finalized payroll' : 'View only'}">${inner}</span>`;
   };
   $('#scPrev').onclick = () => loadSchedules(addDaysStr(scWeek, scMode === 'day' ? -1 : -7));
   $('#scNext').onclick = () => loadSchedules(addDaysStr(scWeek, scMode === 'day' ? 1 : 7));
@@ -583,7 +597,7 @@
         <i></i><span><b>${esc(x.name)}</b><small>${aT12(x.start)} – ${aT12(x.end)} · ${x.requiredHours}h${x.location ? ' · ' + esc(x.location) : ''}</small></span>${cur === x.id ? '<em>✓</em>' : ''}</button>`).join('')
       + `<button type="button" class="sd-opt off ${cur === 'off' ? 'on' : ''}" data-sdpick="off" role="option" aria-selected="${cur === 'off'}"><i></i><span><b>Day off</b><small>No work this day</small></span>${cur === 'off' ? '<em>✓</em>' : ''}</button>`
       + (c.override ? `<button type="button" class="linkbtn sd-reset" data-sdpick="">↺ Back to the usual (${esc(c.usualName)})</button>` : '');
-    $('#sdNote').textContent = ''; $('#scDayDlg').showModal();
+    $('#sdNote').textContent = c.past ? '⏪ This day already happened. Changing it re-checks their attendance that day (late, hours) against the new shift. No notification is sent.' : ''; $('#sdNote').classList.remove('err'); $('#scDayDlg').showModal();
   });
   $('#sdOpts').addEventListener('click', async e => {
     const b = e.target.closest('[data-sdpick]'); if (!b || !sdCtx) return;
@@ -592,7 +606,8 @@
     try {
       sc = await api('/api/staff/schedules', { method: 'POST', body: { day: { userId: sdCtx.uid, date: sdCtx.date, scheduleId: pick || null }, week: scWeek, mode: scMode } });
       $('#scDayDlg').close(); renderSchedules();
-      toast(pick === 'off' ? 'Day off set for that day. They\'ve been notified.' : pick ? 'Shift changed for that day. They\'ve been notified.' : 'Back to the usual schedule');
+      const past = sdCtx.c.past;
+      toast(pick === 'off' ? `Day off set for that day.${past ? '' : ' They\'ve been notified.'}` : pick ? `Shift changed for that day.${past ? ' Attendance re-checked.' : ' They\'ve been notified.'}` : 'Back to the usual schedule');
     } catch (err) { $('#sdNote').textContent = err.message; $('#sdNote').classList.add('err'); $$('#sdOpts button').forEach(x => { x.disabled = false; }); }
   });
   $('#sdyClose').onclick = () => $('#scDayDlg').close();
@@ -1686,8 +1701,8 @@
     $('#expCash').textContent = money(cur.expectedCashCents);
     showOverShort();
   }
-  // cash in/out: fix or delete while the shift is open (your own entries; admins any)
-  const canFixMove = (m, sh) => !sh.closedAt && can('cash') && (me.user.role === 'admin' || m.userId === me.user.id);
+  // cash in/out: fix or delete while the shift is open (super admin only)
+  const canFixMove = (m, sh) => !sh.closedAt && me.user.role === 'admin'; // super admin only
   const moveRow = (m, sh) => `<div class="move ${m.kind}"><b>${m.kind === 'in' ? '+' : '−'}${money(m.cents)}</b><span>${esc(m.category)}${m.note ? ' · ' + esc(m.note) : ''}</span>${canFixMove(m, sh) ? `<button class="linkbtn mv-edit" type="button" data-mv="${esc(m.id)}">✎ Fix</button>` : ''}<small>${fmtTime(m.at)} · ${esc(m.staffName || '')}</small></div>`;
   let mvCur = null, mvAfter = null;
   const mvCats = (kind, keep) => { const list = [...(shiftData?.cashCategories?.[kind] || [])]; if (keep && !list.includes(keep)) list.unshift(keep); $('#mvCat').innerHTML = list.map(c => `<option${c === keep ? ' selected' : ''}>${esc(c)}</option>`).join(''); };
@@ -3350,7 +3365,7 @@
   };
   const WARN = new Set(['cash.delete', 'order.void', 'order.refund', 'expense.delete', 'product.delete', 'login.failed', 'payment.reject', 'user.delete', 'code.delete']);
   const MONEY_KEYS = new Set(['price', 'cost', 'cents', 'totalCents', 'openingCents', 'countedCents', 'expectedCents', 'overShortCents']);
-  const LABEL = { delta: 'Stamps',  label: 'Discount', channel: 'Works', maxUses: 'Max uses', startsOn: 'Starts', endsOn: 'Ends', hours: 'Hours', price: 'Price', cost: 'Cost', name: 'Name', cat: 'Category', hot: 'Hot', available: 'Available', low: 'Low-stock alert', grp: 'Applies to', active: 'Active', role: 'Role', username: 'Username', perms: 'Permissions', password: 'Password' };
+  const LABEL = { viewOnly: 'View only', delta: 'Stamps',  label: 'Discount', channel: 'Works', maxUses: 'Max uses', startsOn: 'Starts', endsOn: 'Ends', hours: 'Hours', price: 'Price', cost: 'Cost', name: 'Name', cat: 'Category', hot: 'Hot', available: 'Available', low: 'Low-stock alert', grp: 'Applies to', active: 'Active', role: 'Role', username: 'Username', perms: 'Permissions', password: 'Password' };
   const val = (k, v) => (v == null || v === '' ? '—' : MONEY_KEYS.has(k) ? money(v) : k === 'cat' ? CAT[v] || v : k === 'channel' ? CHANNEL[v] || v : typeof v === 'boolean' ? (v ? 'yes' : 'no') : Array.isArray(v) ? v.join(', ') : esc(String(v)));
   function acDetail(e) {
     const d = e.detail || {};
@@ -3393,21 +3408,28 @@
   async function loadUsers() { try { usersData = await api('/api/staff/users'); renderUsers(); } catch (e) { fail(e); } }
   function renderUsers() {
     $('#userRows').innerHTML = usersData.users.map(u => `<tr><td><b>${esc(u.name)}</b>${u.id === me.user.id ? ' <small class="hint">(you)</small>' : ''}${u.mustChangePassword ? ' <small class="att-chip warn" title="Still using the temporary password you gave them">temporary password</small>' : ''}</td><td class="mono">${esc(u.username)}</td>
-      <td>${esc(usersData.roles[u.role]?.label || u.role)}</td><td class="perm-chips">${u.perms.map(p => `<span>${esc(p.replace('_', ' '))}</span>`).join('')}${u.shiftReport ? '<span class="loc-chip">🧾 shift report</span>' : ''}${u.email ? '<span class="loc-chip">✉️ email</span>' : ''}${(usersData.restrictedLocations || []).filter(l => u.role === 'admin' || (u.locs || []).includes(l.key)).map(l => `<span class="loc-chip">📍 ${esc(l.name)}</span>`).join('')}</td>
+      <td>${esc(usersData.roles[u.role]?.label || u.role)}</td><td class="perm-chips">${u.perms.map(p => (u.viewOnly || []).includes(p) ? `<span class="ro" title="View only">👁 ${esc(p.replace('_', ' '))}</span>` : `<span>${esc(p.replace('_', ' '))}</span>`).join('')}${u.shiftReport ? '<span class="loc-chip">🧾 shift report</span>' : ''}${u.email ? '<span class="loc-chip">✉️ email</span>' : ''}${(usersData.restrictedLocations || []).filter(l => u.role === 'admin' || (u.locs || []).includes(l.key)).map(l => `<span class="loc-chip">📍 ${esc(l.name)}</span>`).join('')}</td>
       <td>${u.active ? '<span class="pill paid">Active</span>' : '<span class="pill cancelled">Off</span>'}</td><td class="when">${u.lastLogin ? fmtDT(u.lastLogin) : 'never'}</td>
-      <td><button class="linkbtn" type="button" data-edit-user="${esc(u.id)}">Edit</button></td></tr>`).join('');
+      <td>${me.user.role !== 'admin' && (u.role === 'admin' || u.role === 'subadmin') ? '<small class="hint">Super admin only</small>' : `<button class="linkbtn" type="button" data-edit-user="${esc(u.id)}">Edit</button>`}</td></tr>`).join('');
   }
-  function drawPerms(role, list) {
-    const all = role === 'admin';
-    $('#udPerms').innerHTML = '<legend>Can do</legend>' + Object.entries(usersData.permLabels).map(([k, v]) => `<label><input type="checkbox" value="${k}" ${all || list.includes(k) ? 'checked' : ''} ${all ? 'disabled' : ''}> ${esc(v)}</label>`).join('');
+  function drawPerms(role, list, ro = []) {
+    const all = role === 'admin', boss = me.user.role === 'admin';
+    $('#udPerms').innerHTML = `<legend>${all ? 'Can do (super admins can do everything)' : 'Can do'}</legend>` + Object.entries(usersData.permLabels).map(([k, v]) => {
+      const on = all || list.includes(k);
+      return `<label class="perm-row"><input type="checkbox" value="${k}" ${on ? 'checked' : ''} ${all ? 'disabled' : ''}> <span>${esc(v)}</span>${boss && !all ? `<span class="ro-tog" ${on ? '' : 'hidden'}><input type="checkbox" data-ro="${k}" ${ro.includes(k) ? 'checked' : ''} aria-label="View only: ${esc(v)}"> 👁 View only</span>` : ''}</label>`;
+    }).join('');
+    $('#udRoHint').hidden = !(boss && !all);
   }
+  $('#udPerms').addEventListener('change', e => { const i = e.target; if (i.dataset.ro !== undefined) return; const t = i.closest('label')?.querySelector('.ro-tog'); if (t) t.hidden = !i.checked; });
   function openUser(u) {
     editUser = u || null;
     $('#udTitle').textContent = u ? `Edit ${u.name}` : 'Add staff';
     $('#udName').value = u?.name || ''; $('#udUser').value = u?.username || ''; $('#udPass').value = '';
     $('#udPassL').textContent = u ? 'New password (leave empty to keep)' : 'Password';
     $('#udRole').value = u?.role || 'cashier'; $('#udActive').checked = u ? u.active : true;
-    drawPerms($('#udRole').value, u ? u.perms : usersData.roles.cashier.perms);
+    drawPerms($('#udRole').value, u ? u.perms : usersData.roles.cashier.perms, u ? u.viewOnly || [] : []);
+    // only a super admin can make (or see the option to make) admins
+    $$('#udRole option').forEach(o => { o.hidden = o.disabled = (o.value === 'admin' || o.value === 'subadmin') && me.user.role !== 'admin'; });
     // admin-only locations (New Road): only an admin can see and change who may use them
     const RL = usersData.restrictedLocations || [];
     $('#udLocs').hidden = !(me.user.role === 'admin' && RL.length);
@@ -3418,13 +3440,14 @@
     $('#udDelete').hidden = !u || u.id === me.user.id; $('#udDelete').textContent = 'Delete account'; delete $('#udDelete').dataset.armed;
     $('#udNote').textContent = ''; $('#userDlg').showModal();
   }
-  $('#udRole').onchange = () => drawPerms($('#udRole').value, usersData.roles[$('#udRole').value].perms);
+  $('#udRole').onchange = () => { const r = usersData.roles[$('#udRole').value]; drawPerms($('#udRole').value, r.perms, r.viewOnly ? r.perms : []); };
   $('#newUserBtn').onclick = () => openUser(null);
   $('#userRows').addEventListener('click', e => { const b = e.target.closest('[data-edit-user]'); if (b) openUser(usersData.users.find(u => u.id === b.dataset.editUser)); });
   $('#udClose').onclick = () => $('#userDlg').close();
   $('#userForm').addEventListener('submit', async e => {
     e.preventDefault();
-    const body = { name: $('#udName').value, username: $('#udUser').value, role: $('#udRole').value, active: $('#udActive').checked, perms: $$('#udPerms input:checked').map(i => i.value) };
+    const body = { name: $('#udName').value, username: $('#udUser').value, role: $('#udRole').value, active: $('#udActive').checked, perms: $$('#udPerms input[value]:checked').map(i => i.value) };
+    if (me.user.role === 'admin' && body.role !== 'admin') body.viewOnly = $$('#udPerms input[data-ro]:checked').map(i => i.dataset.ro).filter(k => body.perms.includes(k));
     if ($('#udPass').value) body.password = $('#udPass').value;
     if (!$('#udLocs').hidden) body.locs = [...document.querySelectorAll('#udLocList input:checked:not(:disabled)')].map(i => i.value);
     if (!$('#udSr').hidden && !$('#udSrOn').disabled) body.shiftReport = $('#udSrOn').checked;

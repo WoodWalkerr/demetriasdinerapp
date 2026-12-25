@@ -223,7 +223,7 @@
         <div class="stats tiles" id="shiftTiles"></div>
         <div class="shift-grid">
           <div class="box"><h3>By payment method</h3><dl class="kv2" id="shiftMethods"></dl></div>
-          <div class="box" data-perm-box="cash">
+          <div class="box" data-perm-box="cash" data-edit>
             <h3>Cash in / Cash out</h3>
             <form class="cash-form" id="cashForm">
               <div class="seg2" role="group" aria-label="Type">
@@ -280,7 +280,7 @@
           <div class="field"><label for="pcat">Category</label><select id="pcat"></select></div>
           <label class="switchrow" for="plow"><input type="checkbox" class="toggle" id="plow"> Low / out of stock only</label>
           <label class="switchrow cost-col" for="pnocost"><input type="checkbox" class="toggle" id="pnocost"> Missing cost only</label>
-          <label class="switchrow" for="phideSO" data-perm-box="inventory" title="Sold-out items disappear from the website instead of showing greyed out"><input type="checkbox" class="toggle" id="phideSO"> 🌐 Hide sold-out items from the website</label>
+          <label class="switchrow" for="phideSO" data-perm-box="inventory" data-edit title="Sold-out items disappear from the website instead of showing greyed out"><input type="checkbox" class="toggle" id="phideSO"> 🌐 Hide sold-out items from the website</label>
         </div>
         <div class="box inv-bar" id="invBar">
           <div class="inv-head"><h3>📦 Sold &amp; stock left</h3><span class="hint" id="invSum"></span></div>
@@ -290,7 +290,7 @@
         <details class="box cats-box" id="catsBox">
           <summary>🗂️ <b>Categories</b> <span class="hint">· add, rename, drag to set the order, and set each drink's size (oz) and how it's served for dine-in (glass or cup; takeout and online orders always get a cup)</span></summary>
           <ol class="cat-list" id="catRows"></ol>
-          <form class="cat-add" id="catAddForm" data-perm-box="edit_prices">
+          <form class="cat-add" id="catAddForm" data-perm-box="edit_prices" data-edit>
             <div class="field grow"><label for="caName">New category</label><input id="caName" maxlength="40" placeholder="e.g. Biscoff Series"></div>
             <div class="field"><label for="caKind">Type</label><select id="caKind"><option value="drink">Drink (sweetness &amp; ice)</option><option value="food">Food</option><option value="plain">Other (no options)</option></select></div>
             <button class="btn" type="submit">Add category</button>
@@ -298,7 +298,7 @@
           <p class="hint" style="margin:6px 0 0"><b>Type</b> decides the options customers get: <b>Drink</b> = sweetness, ice and drink add-ons (and it earns stamps) · <b>Food</b> = food add-ons · <b>Other</b> = no options. New categories go to the top. <b>Drag ⠿</b> to change the order (on a computer you can also focus ⠿ and press ↑ / ↓).</p>
         </details>
         <div class="table-wrap"><table class="otable ptable"><thead><tr><th>Photo</th><th>Product</th><th>Category</th><th class="num">Price (₱)</th><th class="num cost-col">Cost (₱)</th><th class="num cost-col">Profit · margin</th><th>Available</th><th class="num">Sold <small class="hint" id="invColLbl">today</small></th><th>Stock left</th><th class="num">Low at</th><th></th></tr></thead><tbody id="prodRows"></tbody></table></div>
-        <form class="box add-form" id="addProdForm" data-perm-box="edit_prices">
+        <form class="box add-form" id="addProdForm" data-perm-box="edit_prices" data-edit>
           <h3>Add a product</h3>
           <div class="row4">
             <div class="field"><label for="npName">Name</label><input id="npName" maxlength="60" required></div>
@@ -313,7 +313,7 @@
       </div>
       <div id="pt-addons" hidden>
         <div class="table-wrap"><table class="otable"><thead><tr><th>Add-on</th><th>Shows on</th><th class="num">Price (₱)</th><th class="num cost-col">Cost (₱)</th><th>Active</th><th></th></tr></thead><tbody id="addonRows"></tbody></table></div>
-        <form class="box add-form" id="addAddonForm" data-perm-box="edit_prices">
+        <form class="box add-form" id="addAddonForm" data-perm-box="edit_prices" data-edit>
           <h3>Add an add-on</h3>
           <div class="row4">
             <div class="field"><label for="naName">Name</label><input id="naName" maxlength="40" required></div>
@@ -341,14 +341,14 @@
         <p class="hint">Cups, lids, straws, milk, ice… counted <b>per location</b>. Employees update them with their shift sales report (start count, received, left at the end); here you record deliveries, counts and add new items.</p>
         <p data-admin hidden><a class="btn ghost sm" id="supLocs" href="#settings">📍 Add / edit locations</a> <small class="hint">Each location is a column below.</small></p>
         <div class="table-wrap"><table class="otable sup-table"><thead id="supHead"></thead><tbody id="supRows"></tbody></table></div>
-        <form class="sup-move" id="supMove" data-perm-box="inventory">
+        <form class="sup-move" id="supMove" data-perm-box="inventory" data-edit>
           <b>Record stock</b>
           <select id="smItem" aria-label="Supply"></select><select id="smLoc" aria-label="Location"></select>
           <select id="smMode" aria-label="What happened"><option value="add">+ Received</option><option value="remove">− Used / thrown out</option><option value="set">= Count (set to)</option><option value="transfer">⇄ Move to another location</option></select><select id="smTo" aria-label="Move to" hidden></select>
           <input id="smQty" type="number" min="0" step="any" placeholder="qty" aria-label="Quantity"><input id="smWhy" maxlength="120" placeholder="Reason (e.g. delivery)" aria-label="Reason">
           <button class="btn sm" type="submit">Save</button>
         </form>
-        <form class="sup-add" id="supAdd" data-perm-box="inventory"><b>Add a supply</b><input id="saName" maxlength="40" placeholder="e.g. Cups 12 oz" aria-label="Name"><input id="saUnit" maxlength="12" placeholder="unit (pcs, L, kg)" aria-label="Unit"><input id="saLow" type="number" min="0" step="any" placeholder="alert below" aria-label="Low stock alert"><button class="btn ghost sm" type="submit">Add</button></form>
+        <form class="sup-add" id="supAdd" data-perm-box="inventory" data-edit><b>Add a supply</b><input id="saName" maxlength="40" placeholder="e.g. Cups 12 oz" aria-label="Name"><input id="saUnit" maxlength="12" placeholder="unit (pcs, L, kg)" aria-label="Unit"><input id="saLow" type="number" min="0" step="any" placeholder="alert below" aria-label="Low stock alert"><button class="btn ghost sm" type="submit">Add</button></form>
       </div>
       <div id="pt-log" hidden>
         <div class="table-wrap"><table class="otable"><thead><tr><th>When</th><th>Product</th><th class="num">Change</th><th class="num">Stock after</th><th>Reason</th><th>Staff</th></tr></thead><tbody id="logRows"></tbody></table></div>
@@ -789,7 +789,7 @@
   <section class="view" id="view-schedules" aria-label="Work schedules" hidden>
     <div class="wrap">
       <div class="view-head"><div><h1>Schedules</h1><p class="note left">Make shifts, then assign them to one or many employees from a date. Everyone has exactly one schedule per day; employees get a pop-up in their portal when theirs changes.</p></div>
-        <div class="row-btns"><button class="btn" type="button" id="scNew">＋ New schedule</button></div></div>
+        <div class="row-btns" data-edit-of="attendance"><button class="btn" type="button" id="scNew">＋ New schedule</button></div></div>
       <div class="sc-cards" id="scCards"></div>
 
       <div class="box" style="margin-top:16px">
@@ -797,8 +797,8 @@
           <div class="pt-tabs" role="tablist" aria-label="View"><button type="button" data-scmode="day" aria-pressed="false">Day</button><button type="button" data-scmode="week" aria-pressed="true">Week</button></div>
           <div class="sc-nav"><button class="btn ghost sm" type="button" id="scPrev" aria-label="Previous">←</button><b id="scRange">…</b><button class="btn ghost sm" type="button" id="scNext" aria-label="Next">→</button><button class="btn ghost sm" type="button" id="scThis">Today</button></div>
         </div>
-        <p class="hint sc-tip">👆 Tap any day from today on to change <b>just that day</b> (another shift or a day off). Past days are locked.</p>
-        <div class="sc-assign" id="scAssignBar">
+        <p class="hint sc-tip" data-edit-of="attendance">👆 Tap any day to change <b>just that day</b> (another shift or a day off). You can also fix past days, up to 2 months back. Days in a finalized payroll stay locked.</p>
+        <div class="sc-assign" id="scAssignBar" data-edit-of="attendance">
           <span><b id="scSelCount">0</b> selected</span>
           <div class="field"><label for="scAssignSched">Assign schedule</label><select id="scAssignSched"></select></div>
           <div class="field"><label for="scAssignFrom">Starting</label><input id="scAssignFrom" type="date"></div>
@@ -806,7 +806,7 @@
           <p class="note" id="scAssignNote" role="status"></p>
         </div>
         <div class="table-wrap"><table class="otable sc-grid"><thead id="scGridHead"></thead><tbody id="scGrid"></tbody></table></div>
-        <p class="hint">To change someone's <b>usual</b> schedule from a date on: tick them (or the top box for everyone), choose a schedule and a start date, then <b>Assign</b>. One-day changes you made stay as they are.</p>
+        <p class="hint" data-edit-of="attendance">To change someone's <b>usual</b> schedule from a date on: tick them (or the top box for everyone), choose a schedule and a start date, then <b>Assign</b>. One-day changes you made stay as they are.</p>
       </div>
     </div>
   </section>
@@ -1110,10 +1110,11 @@
     </div>
     <div class="row2">
       <div class="field"><label for="udPass" id="udPassL">Password</label><input id="udPass" type="text" maxlength="100" autocomplete="new-password" placeholder="at least 8 characters"></div>
-      <div class="field"><label for="udRole">Role</label><select id="udRole"><option value="employee">Employee (time in / out only)</option><option value="cashier">Cashier</option><option value="manager">Manager</option><option value="admin">Admin (everything)</option></select></div>
+      <div class="field"><label for="udRole">Role</label><select id="udRole"><option value="employee">Employee (time in / out only)</option><option value="cashier">Cashier</option><option value="manager">Manager</option><option value="subadmin">Admin (you choose: view only or edit)</option><option value="admin">Super admin (everything)</option></select></div>
     </div>
     <div class="field" id="udEmailBox" hidden><label for="udEmail">Email <span class="muted">(optional · for payslips and team emails)</span></label><input id="udEmail" type="email" maxlength="120" autocapitalize="none" spellcheck="false" placeholder="name@gmail.com"></div>
     <fieldset class="perm-list" id="udPerms"><legend>Can do</legend></fieldset>
+    <p class="hint" id="udRoHint" hidden>👁 <b>View only</b> = they can open and look at that area but can't change anything there. Untick it to let them edit.</p>
       <fieldset class="ud-locs" id="udSr" hidden><legend>🧾 Shift sales report</legend><label class="ud-sr"><input type="checkbox" id="udSrOn"> Can fill in shift sales reports in their portal</label><p class="hint">Only people you tick here see the Report tab. Admins always can.</p></fieldset>
       <fieldset class="ud-locs" id="udLocs" hidden><legend>📍 Admin-only locations</legend><p class="hint">Only admins can use these (shift reports, POS, reports) unless you tick a person here.</p><div id="udLocList"></div></fieldset>
     <p class="hint" id="udTempHint">The password you set is <b>temporary</b>: they choose their own the first time they sign in (at <b>/staff</b> or the employee portal <b>/portal</b>). Forgot it? Set a new one here. That also unlocks an account locked after 5 wrong tries.</p>

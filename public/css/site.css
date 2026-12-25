@@ -2232,3 +2232,14 @@ header .xmas-lights .b3{background:#1E88E5;box-shadow:0 0 10px 2px rgba(30,136,2
 .py-sd-list li span{min-width:0}
 .py-sd-list small{display:block;overflow-wrap:anywhere}
 .py-sd-list li>b{white-space:nowrap}
+
+/* view-only access (Admin role) */
+.ro-banner{display:flex;gap:8px;align-items:center;margin:0 0 14px;padding:10px 14px;border-radius:12px;background:color-mix(in srgb,var(--matcha) 12%,transparent);border:1px dashed color-mix(in srgb,var(--matcha) 55%,transparent);font-size:14px}
+.view.is-ro [data-edit-of],.view.is-ro .linkbtn[data-scedit],.view.is-ro .linkbtn[data-scdef],.view.is-ro .linkbtn[data-scdel]{display:none!important}
+.perm-list label.perm-row{display:grid;grid-template-columns:18px minmax(0,1fr) auto;align-items:center;gap:8px}
+.perm-list label.perm-row>span:not(.ro-tog){min-width:0}
+.perm-list .ro-tog{font-size:12px;display:inline-flex;align-items:center;gap:4px;color:var(--muted);white-space:nowrap;padding:2px 8px;border-radius:99px;background:color-mix(in srgb,var(--matcha) 8%,transparent)}
+.perm-list .ro-tog[hidden]{display:none}
+.perm-list .ro-tog input{width:16px;height:16px}
+.perm-chips span.ro{opacity:.75;border-style:dashed}
+.sc-cell.is-past,.sc-off.is-past{opacity:.8}
