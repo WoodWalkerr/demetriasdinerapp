@@ -134,7 +134,8 @@
     $('#hToday').hidden = !(d.enabled && s.track);
     // today
     $('#tChip').outerHTML = chip(r).replace('class="att-chip', 'id="tChip" class="att-chip');
-    $('#tSched').textContent = r.rest ? 'Rest day today. If you work, time in and out as usual.' : `Start ${t12(s.start)} (${s.graceMin} min grace) · time in by ${t12(s.deadline)} · ${s.requiredHours} hours${s.breakMin ? ` + ${s.breakMin} min break` : ''}`;
+    const offToday = r.rest && !r.timeIn; // day off: time in is closed (an admin can put them on a shift for today)
+    $('#tSched').textContent = r.rest ? 'Day off today. Enjoy your rest! 🌴' : `Start ${t12(s.start)} (${s.graceMin} min grace) · time in by ${t12(s.deadline)} · ${s.requiredHours} hours${s.breakMin ? ` + ${s.breakMin} min break` : ''}`;
     $('#tIn').textContent = fmtTime(r.timeIn); $('#tOut').textContent = fmtTime(r.timeOut);
     $('#tInLoc').textContent = r.timeIn ? (r.inOutside ? `⚠️ ${dist(r.inDistM)}` : r.inDistM != null ? `📍 ${dist(r.inDistM)}` : '') : '';
     $('#tOutLoc').textContent = r.timeOut ? (r.outOutside ? `⚠️ ${dist(r.outDistM)}` : r.outDistM != null ? `📍 ${dist(r.outDistM)}` : '') : '';
@@ -153,7 +154,7 @@
     $('#tMsg').textContent = msgs.join(' ');
     // the button
     const b = $('#punchBtn'), can = d.enabled && s.track;
-    b.hidden = !can || !!r.timeOut;
+    b.hidden = !can || !!r.timeOut || offToday;
     b.textContent = r.timeIn ? '⏹ Time out' : '▶ Time in';
     b.classList.toggle('out', !!r.timeIn);
     // part-timers (hourly): pause / resume while timed in
@@ -161,7 +162,7 @@
     pb.hidden = !canP; pb.textContent = r.paused ? '▶ Resume' : '⏸ Pause'; pb.classList.toggle('on', !!r.paused);
     if (canP && r.paused) { $('#tChip').textContent = '⏸ On break'; $('#tChip').className = 'att-chip pending'; $('#tMsg').textContent = `On break since ${fmtTime(r.pausedSince)}. Your hours are paused. Tap Resume when you're back at the shop.`; }
     renderEarly();
-    $('#locHint').textContent = !can || r.timeOut ? (r.timeOut ? '✓ Done for today. See you next shift!' : '') : d.rules.canPause && r.timeIn ? `Pause and Resume only work at the shop (within ${d.rules.radiusM} m)${d.rules.pauseOutside === 'flag' ? '; pausing outside is allowed but flagged' : ''}.${r.pausedMin ? ` Breaks so far: ${hm(r.pausedMin)}.` : ''}` : d.rules.requireLocation ? `Your location is checked when you tap (must be within ${d.rules.radiusM} m of the shop${d.rules.blockOutside ? '' : '; outside is allowed but flagged'}).` : '';
+    $('#locHint').textContent = can && offToday ? "🌴 It's your day off, so time in is closed today. Working today anyway? Ask your admin to put you on a shift for today." : !can || r.timeOut ? (r.timeOut ? '✓ Done for today. See you next shift!' : '') : d.rules.canPause && r.timeIn ? `Pause and Resume only work at the shop (within ${d.rules.radiusM} m)${d.rules.pauseOutside === 'flag' ? '; pausing outside is allowed but flagged' : ''}.${r.pausedMin ? ` Breaks so far: ${hm(r.pausedMin)}.` : ''}` : d.rules.requireLocation ? `Your location is checked when you tap (must be within ${d.rules.radiusM} m of the shop${d.rules.blockOutside ? '' : '; outside is allowed but flagged'}).` : '';
     // month
     $('#mPick').value = d.month; $('#mPick').max = d.today.slice(0, 7);
     const t = d.summary;
@@ -252,7 +253,7 @@
   function renderClock() { $('#hClock').textContent = serverNow().toLocaleTimeString('en-PH', { timeZone: TZ, hour: 'numeric', minute: '2-digit', second: '2-digit' }); }
   // Time-in opens a set number of minutes before the shift (Attendance rules); until then the button waits.
   function renderEarly() {
-    const d = data, r = d?.todayRow, b = $('#punchBtn'); if (!r || r.timeIn || !d.earliestIn) { b.disabled = busy; return false; }
+    const d = data, r = d?.todayRow, b = $('#punchBtn'); if (!r || r.timeIn || r.rest || !d.earliestIn) { b.disabled = busy; return false; }
     const wait = serverNow() < new Date(d.earliestIn);
     b.disabled = wait || busy;
     if (wait) b.textContent = `⏳ Time in from ${fmtTime(d.earliestIn)}`;
